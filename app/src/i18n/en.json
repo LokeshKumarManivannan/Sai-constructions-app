@@ -185,7 +185,8 @@
     "dueDate": "Payment due date (DD/MM/YYYY, optional)",
     "undo": "Undo",
     "datePaid": "Date paid",
-    "breakdown": "{{contract}} contract + {{extras}} extra work"
+    "breakdown": "{{contract}} contract + {{extras}} extra work",
+    "paidOf": "{{paid}} paid of {{total}}"
   },
   "mode": {
     "upi": "UPI",
@@ -550,5 +551,38 @@
     "backToProjects": "Back to current projects",
     "archivedList": "Archived projects",
     "noArchived": "No archived projects."
+  },
+  "home": {
+    "stillTo": "still to",
+    "collect": "collect",
+    "collectedSoFar": "Collected from customers so far",
+    "bank": "Bank statement",
+    "receivedOf": "{{got}} of {{total}}",
+    "new": "New",
+    "allSites": "All sites"
+  },
+  "project": {
+    "stillToCollect": "{{amount}} still to collect",
+    "change": "Change",
+    "nothingStarted": "No work started yet. Tap to mark what is going on.",
+    "s_money": "Money received",
+    "d_money": "Customer payments",
+    "s_expenses": "Money paid",
+    "d_expenses": "Labour, materials, bills",
+    "s_progress": "Work & photos",
+    "d_progress": "Work board, site photos",
+    "s_documents": "Documents",
+    "d_documents": "Quote, contract, patta, plans",
+    "s_extra": "Extra work",
+    "d_extra": "Added to the contract",
+    "s_milestones": "Payment stages",
+    "d_milestones": "Schedule and dues",
+    "s_team": "Team",
+    "d_team": "Supervisors on this site",
+    "s_handover": "Handover",
+    "d_handover": "Keys and checklist",
+    "s_details": "Details",
+    "d_details": "Status, site code, invite",
+    "receivedOfTotal": "Received of {{total}}"
   }
 }

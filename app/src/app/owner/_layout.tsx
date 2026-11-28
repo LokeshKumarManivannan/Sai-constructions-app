@@ -20,7 +20,7 @@ export default function OwnerLayout() {
             headerTitle: () => <HeaderTitle title={t('company')} />,
             headerLeft: () => (
               <Pressable accessibilityLabel={t('menu.title')} onPress={() => router.push('/owner/menu')} hitSlop={10} style={{ marginLeft: 14, marginRight: 4 }}>
-                <Ionicons name="menu" size={28} color={colors.brandText} />
+                <Ionicons name="menu" size={26} color={colors.ink} />
               </Pressable>
             ),
           }}

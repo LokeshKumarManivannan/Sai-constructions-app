@@ -45,6 +45,9 @@ export interface Project {
   milestones_done: number;
   archived_at?: string | null;
   has_money?: boolean;
+  cover_url: string | null;
+  received_paise: number;
+  total_due_paise: number;
 }
 
 export interface ProjectSite {

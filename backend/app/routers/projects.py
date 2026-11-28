@@ -7,11 +7,15 @@ from sqlalchemy.orm import Session
 
 from app.auth.deps import current_user, require_owner
 from app.db import get_db
-from app.models import CustomerPayment, Expense, Customer, Milestone, MilestoneStatus, Project, Role, User
+from app.models import ChangeOrder, CustomerPayment, Expense, PaymentStatus, ProgressUpdate, Customer, Milestone, MilestoneStatus, Project, Role, User
 from app.routers.customers import phone_or_none
 from app.schemas import ProjectIn, ProjectOut, ProjectSiteOut, ProjectUpdate, ProjectWithCustomerIn
 from app.services import audit
+from sqlalchemy.dialects.postgresql import distinct_on
+
 from app.services import project_removal
+from app.services.change_orders import COUNTED
+from app.services.files import signed_url
 from app.services.bank import ensure_site_codes
 from app.services.access import get_project_for, supervisor_trades, visible_projects_query
 
@@ -28,17 +32,7 @@ def _out(db: Session, user: User, p: Project) -> ProjectOut | ProjectSiteOut:
             status=p.status,
             my_trades=supervisor_trades(db, user, p.id),
         )
-    customer = db.get(Customer, p.customer_id)
-    total, done = db.execute(
-        select(
-            func.count(Milestone.id),
-            func.count(Milestone.id).filter(Milestone.status != MilestoneStatus.pending),
-        ).where(Milestone.project_id == p.id)
-    ).one()
-    update = {"customer_name": customer.name if customer else "", "milestones_total": total, "milestones_done": done}
-    if user.role == Role.owner:
-        update["has_money"] = project_removal.money_count(db, p.id) > 0
-    return ProjectOut.model_validate(p).model_copy(update=update)
+    return _out_many(db, user, [p])[0]
 
 
 @router.get("", response_model=list[ProjectOut] | list[ProjectSiteOut])
@@ -77,6 +71,24 @@ def _out_many(db: Session, user: User, projects: list[Project]) -> list[ProjectO
             .group_by(Milestone.project_id)
         ).all()
     }
+    received = dict(db.execute(
+        select(CustomerPayment.project_id, func.sum(CustomerPayment.amount_paise))
+        .where(CustomerPayment.project_id.in_(ids), CustomerPayment.status == PaymentStatus.confirmed)
+        .group_by(CustomerPayment.project_id)
+    ).all())
+    extras = dict(db.execute(
+        select(ChangeOrder.project_id, func.sum(ChangeOrder.amount_paise))
+        .where(ChangeOrder.project_id.in_(ids), ChangeOrder.status.in_(COUNTED))
+        .group_by(ChangeOrder.project_id)
+    ).all())
+    covers: dict = {}
+    for u in db.scalars(
+        select(ProgressUpdate)
+        .where(ProgressUpdate.project_id.in_(ids), func.jsonb_array_length(ProgressUpdate.photo_file_ids) > 0)
+        .order_by(ProgressUpdate.project_id, ProgressUpdate.created_at.desc())
+        .ext(distinct_on(ProgressUpdate.project_id))
+    ):
+        covers[u.project_id] = signed_url(uuid.UUID(str(u.photo_file_ids[0])))
     with_money: set = set()
     if user.role == Role.owner:
         with_money = set(db.scalars(select(CustomerPayment.project_id).where(CustomerPayment.project_id.in_(ids)).distinct()))
@@ -84,7 +96,14 @@ def _out_many(db: Session, user: User, projects: list[Project]) -> list[ProjectO
     out = []
     for p in projects:
         total, done = counts.get(p.id, (0, 0))
-        update = {"customer_name": names.get(p.customer_id, ""), "milestones_total": total, "milestones_done": done}
+        update = {
+            "customer_name": names.get(p.customer_id, ""),
+            "milestones_total": total,
+            "milestones_done": done,
+            "cover_url": covers.get(p.id),
+            "received_paise": int(received.get(p.id) or 0),
+            "total_due_paise": p.contract_value_paise + int(extras.get(p.id) or 0),
+        }
         if user.role == Role.owner:
             update["has_money"] = p.id in with_money
         out.append(ProjectOut.model_validate(p).model_copy(update=update))

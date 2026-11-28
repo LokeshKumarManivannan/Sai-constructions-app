@@ -141,6 +141,9 @@ class ProjectOut(ORM):
     milestones_done: int = 0  # work finished (done, payment due or paid)
     archived_at: datetime | None = None
     has_money: bool = False  # any money in or out recorded: can be archived but not deleted
+    cover_url: str | None = None  # latest site photo, for the project card
+    received_paise: int = 0  # confirmed money in
+    total_due_paise: int = 0  # contract + approved extra work
 
 
 class ProjectSiteOut(BaseModel):

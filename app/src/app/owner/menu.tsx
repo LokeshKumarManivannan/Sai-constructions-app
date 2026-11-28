@@ -32,7 +32,7 @@ export default function OwnerMenu() {
   return (
     <Screen>
       {groups.map((items, gi) => (
-        <View key={gi} style={{ backgroundColor: colors.card, borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' }}>
+        <View key={gi} style={{ backgroundColor: colors.card, borderRadius: radius.card, overflow: 'hidden' }}>
           {items.map((it, i) => (
             <Pressable
               key={it.label}
@@ -43,8 +43,8 @@ export default function OwnerMenu() {
                 pressed && { backgroundColor: colors.bg },
               ]}
             >
-              <View style={{ width: 38, height: 38, borderRadius: 10, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}>
-                <Ionicons name={it.icon} size={20} color={colors.brand} />
+              <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name={it.icon} size={20} color={colors.ink} />
               </View>
               <Text style={{ flex: 1, fontSize: font.body + 1, fontWeight: '600' }}>{it.label}</Text>
               <Ionicons name="chevron-forward" size={20} color={colors.muted} />

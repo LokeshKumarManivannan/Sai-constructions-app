@@ -13,12 +13,12 @@ export function NotificationBell({ viewer }: { viewer: 'customer' | 'owner' }) {
   const { unread } = useNotifications();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={t('notify.title')} onPress={() => router.push(`/${viewer}/notifications`)} hitSlop={10}>
-      <Ionicons name={unread ? 'notifications' : 'notifications-outline'} size={25} color={colors.brandText} />
+      <Ionicons name={unread ? 'notifications' : 'notifications-outline'} size={25} color={colors.ink} />
       {unread > 0 && (
         <View
-          style={{ position: 'absolute', top: -6, right: -8, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 4, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}
+          style={{ position: 'absolute', top: -6, right: -8, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 4, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' }}
         >
-          <Text style={{ fontSize: 12, fontWeight: '800', color: colors.text, lineHeight: 16 }}>{unread > 9 ? '9+' : unread}</Text>
+          <Text style={{ fontSize: 11, fontWeight: '700', color: colors.brandText, lineHeight: 16 }}>{unread > 9 ? '9+' : unread}</Text>
         </View>
       )}
     </Pressable>

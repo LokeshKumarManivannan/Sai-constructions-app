@@ -6,7 +6,7 @@ import * as Speech from 'expo-speech';
 import { useTranslation } from 'react-i18next';
 
 import { Text } from './Text';
-import { colors, family, font, minTouch, radius, space } from './theme';
+import { colors, family, font, lift, minTouch, radius, space } from './theme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -26,9 +26,7 @@ export function Title({ children }: { children: ReactNode }) {
 export function SectionTitle({ icon, children }: { icon: IconName; children: ReactNode }) {
   return (
     <View style={styles.section}>
-      <View style={styles.sectionIcon}>
-        <Ionicons name={icon} size={18} color={colors.brand} />
-      </View>
+      <Ionicons name={icon} size={18} color={colors.muted} />
       <Text style={styles.title}>{children}</Text>
     </View>
   );
@@ -49,7 +47,7 @@ export function Card({ children, onPress, style }: { children: ReactNode; onPres
   return <View style={[styles.card, style]}>{children}</View>;
 }
 
-/** The one dark blueprint panel per screen: the thing a person should look at first. */
+/** A dark panel for the one thing a person should look at first (used sparingly). */
 export function HeroCard({ children }: { children: ReactNode }) {
   return (
     <View style={styles.hero}>
@@ -127,16 +125,16 @@ export function BigButton({
 
 const buttonVariants = {
   primary: { bg: colors.ink, fg: colors.brandText, border: colors.ink },
-  accent: { bg: colors.accent, fg: colors.text, border: colors.accent },
+  accent: { bg: colors.brand, fg: colors.brandText, border: colors.brand },
   secondary: { bg: colors.card, fg: colors.ink, border: colors.border },
-  danger: { bg: colors.card, fg: colors.bad, border: colors.bad },
+  danger: { bg: colors.card, fg: colors.bad, border: '#EBC9C4' },
 };
 
 export function Field({ label, style, ...props }: { label: string } & ComponentProps<typeof TextInput>) {
   return (
     <View style={{ gap: space.xs }}>
       <Text style={styles.label}>{label}</Text>
-      <TextInput placeholderTextColor="#9AA3AF" style={[styles.input, style]} {...props} />
+      <TextInput placeholderTextColor="#A8A29C" style={[styles.input, style]} {...props} />
     </View>
   );
 }
@@ -175,7 +173,7 @@ const statusTone = {
   good: { fg: colors.good, bg: colors.goodBg, icon: 'checkmark-circle' as IconName },
   warn: { fg: colors.warn, bg: colors.warnBg, icon: 'time' as IconName },
   bad: { fg: colors.bad, bg: colors.badBg, icon: 'alert-circle' as IconName },
-  neutral: { fg: colors.muted, bg: '#E7EAEE', icon: 'ellipse-outline' as IconName },
+  neutral: { fg: colors.muted, bg: '#E9E7E3', icon: 'ellipse-outline' as IconName },
 };
 
 export type Tone = keyof typeof statusTone;
@@ -193,7 +191,7 @@ export function StatusChip({ label, tone }: { label: string; tone: Tone }) {
 /** Reads text aloud in the current language (UX rule 5). */
 export function SpeakButton({ text, onDark = false }: { text: string; onDark?: boolean }) {
   const { t, i18n } = useTranslation();
-  const fg = onDark ? colors.accent : colors.brand;
+  const fg = onDark ? colors.brandText : colors.ink;
   return (
     <Pressable
       accessibilityRole="button"
@@ -233,8 +231,7 @@ export function ChipPicker<T extends string>({
         onPress={() => onChange(o)}
         style={[styles.pick, active && { backgroundColor: colors.ink, borderColor: colors.ink }]}
       >
-        {active && <Ionicons name="checkmark" size={16} color={colors.brandText} />}
-        <Text style={{ fontSize: font.body - 1, fontWeight: active ? '600' : '400', color: active ? colors.brandText : colors.text }}>
+        <Text style={{ fontSize: font.body - 1, fontWeight: active ? '600' : '500', color: active ? colors.brandText : colors.text }}>
           {labelOf(o)}
         </Text>
       </Pressable>
@@ -276,21 +273,19 @@ export function Avatar({ name, size = 44 }: { name: string; size?: number }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  screenBody: { padding: space.m, gap: space.m, paddingBottom: space.xl * 2, maxWidth: 760, width: '100%', alignSelf: 'center' },
+  screenBody: { paddingHorizontal: 20, paddingTop: space.m, gap: 14, paddingBottom: 120, maxWidth: 760, width: '100%', alignSelf: 'center' },
   title: { fontSize: font.title, fontWeight: '700', color: colors.text },
-  section: { flexDirection: 'row', alignItems: 'center', gap: space.s, marginTop: space.s },
-  sectionIcon: { width: 32, height: 32, borderRadius: 10, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
+  section: { flexDirection: 'row', alignItems: 'center', gap: space.s, marginTop: space.m },
   muted: { fontSize: font.small, color: colors.muted },
   card: {
     backgroundColor: colors.card,
     borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: space.m,
-    gap: space.s,
+    padding: 20,
+    gap: 10,
+    ...lift,
   },
   hero: {
-    backgroundColor: colors.brandDeep,
+    backgroundColor: colors.ink,
     borderRadius: radius.hero,
     padding: space.l,
     overflow: 'hidden',
@@ -299,20 +294,20 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.8, transform: [{ scale: 0.99 }] },
   disabled: { opacity: 0.45 },
   button: {
-    minHeight: minTouch,
-    borderRadius: radius.control,
-    borderWidth: 1.5,
+    minHeight: minTouch + 2,
+    borderRadius: radius.pill,
+    borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: space.s,
     paddingHorizontal: space.m,
   },
-  buttonText: { fontSize: font.body, fontWeight: '700' },
+  buttonText: { fontSize: font.body, fontWeight: '600' },
   label: { fontSize: font.small, color: colors.muted, fontWeight: '600' },
   input: {
     minHeight: minTouch,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.control,
     paddingHorizontal: space.m,
@@ -336,9 +331,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.xs,
-    paddingHorizontal: space.m,
+    paddingHorizontal: 18,
     borderRadius: radius.pill,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.card,
   },
@@ -350,8 +345,53 @@ const styles = StyleSheet.create({
     minHeight: 44,
     paddingHorizontal: space.m,
     borderRadius: radius.pill,
-    borderWidth: 1.5,
+    borderWidth: 1,
   },
   empty: { alignItems: 'center', gap: space.s, paddingVertical: space.l },
-  emptyIcon: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
+  emptyIcon: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
 });
+
+
+/** The reference designs' tick bar: thin bars, filled ones show a real share (received of total, etc.). */
+export function TickBar({ fraction, ticks = 48, height = 34, color = colors.ink, track = colors.track }: { fraction: number; ticks?: number; height?: number; color?: string; track?: string }) {
+  const filled = Math.round(Math.max(0, Math.min(1, fraction)) * ticks);
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', height }} accessibilityLabel={`${Math.round(fraction * 100)}%`}>
+      {Array.from({ length: ticks }, (_, i) => (
+        <View key={i} style={{ width: 3, height: '100%', borderRadius: 2, backgroundColor: i < filled ? color : track }} />
+      ))}
+    </View>
+  );
+}
+
+/** Big number with a small unit, e.g. ₹ 12,40,000 or 72 %. */
+export function BigNumber({ value, unit, unitBefore = false, size = font.display, color = colors.text }: { value: string; unit?: string; unitBefore?: boolean; size?: number; color?: string }) {
+  const u = unit ? <Text style={{ fontSize: size * 0.42, fontWeight: '600', color, marginBottom: size * 0.08 }}>{unit}</Text> : null;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 2 }}>
+      {unitBefore && u}
+      <Text style={{ fontSize: size, fontWeight: '700', color }} numberOfLines={1} adjustsFontSizeToFit>
+        {value}
+      </Text>
+      {!unitBefore && u}
+    </View>
+  );
+}
+
+/** Round white icon button (bell, menu, back), like the reference headers. */
+export function IconCircle({ icon, onPress, label, dark = false, size = 46 }: { icon: IconName; onPress: () => void; label: string; dark?: boolean; size?: number }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => [
+        { width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: dark ? colors.ink : colors.card },
+        !dark && lift,
+        pressed && styles.pressed,
+      ]}
+    >
+      <Ionicons name={icon} size={size * 0.46} color={dark ? colors.brandText : colors.ink} />
+    </Pressable>
+  );
+}
