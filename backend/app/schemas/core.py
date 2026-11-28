@@ -187,11 +187,6 @@ class MilestoneOut(ORM):
 
 
 # ---------- team ----------
-class SupervisorIn(BaseModel):
-    phone: str
-    full_name: str = Field(min_length=1, max_length=120)
-
-
 class AssignmentIn(BaseModel):
     user_id: uuid.UUID
     trade: Trade

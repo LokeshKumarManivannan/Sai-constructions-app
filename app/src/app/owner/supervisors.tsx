@@ -1,51 +1,48 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { api } from '@/lib/api';
-import { callNumber } from '@/lib/share';
+import { textSupervisorInvite } from '@/features/team/inviteSupervisor';
+import { SupervisorCard } from '@/features/team/SupervisorCard';
+import { SupervisorForm } from '@/features/team/SupervisorForm';
 import { useApi } from '@/lib/useApi';
-import type { User } from '@/lib/types';
-import { BigButton, Card, ErrorText, Field, IconLabel, Title } from '@/ui/components';
-import { Screen } from '@/ui/components';
+import type { Supervisor } from '@/lib/types';
+import { BigButton, Card, Empty, Muted, Screen, Title } from '@/ui/components';
 
 export default function Supervisors() {
   const { t } = useTranslation();
-  const { data, reload } = useApi<User[]>('/supervisors');
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  async function add() {
-    setBusy(true);
-    setError(null);
-    try {
-      await api('/supervisors', { method: 'POST', body: { full_name: name, phone } });
-      setName('');
-      setPhone('');
-      await reload();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
+  const { data, reload } = useApi<Supervisor[]>('/supervisors');
+  const [adding, setAdding] = useState(false);
+  const [formKey, setFormKey] = useState(0);
+  const [sent, setSent] = useState<{ name: string; how: 'sms' | 'copied' } | null>(null);
 
   return (
     <Screen>
-      <Card>
-        <Title>{t('owner.newSupervisor')}</Title>
-        <Field label={t('owner.name')} value={name} onChangeText={setName} />
-        <Field label={t('owner.phone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
-        <ErrorText>{error}</ErrorText>
-        <BigButton label={t('common.add')} icon="person-add" onPress={add} busy={busy} disabled={!name || !phone} />
-      </Card>
-      {data?.map((s) => (
-        <Card key={s.id} onPress={() => callNumber(s.phone)}>
-          <IconLabel icon="person">{s.full_name}</IconLabel>
-          <IconLabel icon="call">{s.phone}</IconLabel>
+      {adding ? (
+        <Card>
+          <Title>{t('owner.newSupervisor')}</Title>
+          <SupervisorForm
+            key={formKey}
+            onDone={async (s) => {
+              setAdding(false);
+              setFormKey((k) => k + 1);
+              reload();
+              // The supervisor exists either way; if the text fails, "Send login link" on the card retries.
+              const how = await textSupervisorInvite(s, t).catch(() => null);
+              if (how) setSent({ name: s.full_name, how });
+            }}
+            onCancel={() => setAdding(false)}
+          />
         </Card>
-      ))}
+      ) : (
+        <BigButton label={t('owner.newSupervisor')} icon="person-add" onPress={() => setAdding(true)} />
+      )}
+      {sent && (
+        <Card>
+          <Muted>{`${sent.name}: ${sent.how === 'sms' ? t('owner.smsOpened') : t('owner.smsCopied')}`}</Muted>
+        </Card>
+      )}
+      {data?.length === 0 && !adding && <Empty icon="people">{t('sup.none')}</Empty>}
+      {data?.map((s) => <SupervisorCard key={s.id} s={s} onChanged={reload} />)}
     </Screen>
   );
 }

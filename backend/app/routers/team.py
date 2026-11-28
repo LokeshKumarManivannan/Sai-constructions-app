@@ -5,35 +5,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth.deps import require_owner
-from app.auth.phone import InvalidPhone, normalize_phone
 from app.db import get_db
 from app.models import Role, SupervisorAssignment, User
-from app.schemas import AssignmentIn, AssignmentOut, SupervisorIn, UserOut
+from app.schemas import AssignmentIn, AssignmentOut
 from app.services import audit
 from app.services.access import get_project_for
 
 router = APIRouter(tags=["team"])
-
-
-@router.get("/supervisors", response_model=list[UserOut])
-def list_supervisors(db: Session = Depends(get_db), _: User = Depends(require_owner)):
-    return db.scalars(select(User).where(User.role == Role.supervisor).order_by(User.full_name)).all()
-
-
-@router.post("/supervisors", response_model=UserOut, status_code=201)
-def create_supervisor(body: SupervisorIn, db: Session = Depends(get_db), owner: User = Depends(require_owner)):
-    try:
-        phone = normalize_phone(body.phone)
-    except InvalidPhone:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid phone number") from None
-    if db.scalar(select(User).where(User.phone == phone)) is not None:
-        raise HTTPException(status.HTTP_409_CONFLICT, "a user with this phone already exists")
-    u = User(phone=phone, full_name=body.full_name, role=Role.supervisor)
-    db.add(u)
-    db.flush()
-    audit.record(db, owner, "create", "user", u.id, after=audit.snapshot(u))
-    db.commit()
-    return u
 
 
 def _assignment_out(db: Session, a: SupervisorAssignment) -> AssignmentOut:
