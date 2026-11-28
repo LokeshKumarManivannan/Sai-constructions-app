@@ -1,7 +1,7 @@
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import BigInteger, Boolean, Date, Enum, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import BigInteger, Boolean, Date, DateTime, Enum, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -41,6 +41,8 @@ class Project(Base):
     contract_value_paise: Mapped[int] = mapped_column(BigInteger, default=0)
     start_date: Mapped[date | None] = mapped_column(Date)
     target_end_date: Mapped[date | None] = mapped_column(Date)
+    # Hidden from the owner's project list; its money stays in the books and downloads.
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = created_at_col()
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
 

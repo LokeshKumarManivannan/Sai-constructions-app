@@ -130,3 +130,18 @@ def test_advance_proved_by_supervisor_acknowledgement(client, owner):
     assert client.get("/books/summary", headers=owner).json()["untagged_count"] == 1
     client.post(f"/expenses/{e['id']}/acknowledge", headers=sup_h)
     assert client.get("/books/summary", headers=owner).json()["untagged_count"] == 0
+
+
+def test_edit_expense_keeps_history(client, owner):
+    p, _ = setup_project(client, owner)
+    ramesh = payee(client, owner)
+    e = client.post("/expenses", json={"payee_id": ramesh["id"], "amount_paise": 5_000_00, "mode": "upi", "paid_on": "2026-11-20",
+                                       "project_id": p["id"], "category": "labour", "reason": "Wages"}, headers=owner).json()
+    got = client.get(f"/expenses/{e['id']}", headers=owner).json()
+    assert got["amount_paise"] == 5_000_00 and got["payee_id"] == ramesh["id"]
+    fixed = client.post("/expenses", json={**{k: got[k] for k in ("payee_id", "mode", "paid_on", "project_id", "category", "reason")},
+                                           "amount_paise": 5_500_00, "corrects_id": e["id"]}, headers=owner).json()
+    active = client.get("/expenses", headers=owner).json()
+    assert [x["id"] for x in active] == [fixed["id"]] and active[0]["amount_paise"] == 5_500_00
+    everything = client.get("/expenses?include_void=true", headers=owner).json()
+    assert {x["status"] for x in everything} == {"active", "void"}  # the old one is kept, marked replaced

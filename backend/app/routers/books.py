@@ -162,6 +162,8 @@ def create_expense(body: ExpenseIn, db: Session = Depends(get_db), owner: User =
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "entry to correct not found")
 
     e = Expense(**data, created_by=owner.id)
+    if old is not None:
+        e.spent_from_advance_of = old.spent_from_advance_of  # an edited petty-cash spend stays a petty-cash spend
     db.add(e)
     payee.default_project_id = data["project_id"] or payee.default_project_id
     payee.default_category = data["category"] or payee.default_category
@@ -172,6 +174,14 @@ def create_expense(body: ExpenseIn, db: Session = Depends(get_db), owner: User =
         audit.record(db, owner, "void", "expense", old.id, before=before, after=audit.snapshot(old))
     audit.record(db, owner, "create", "expense", e.id, after=audit.snapshot(e))
     db.commit()
+    return _out(db, e)
+
+
+@router.get("/expenses/{expense_id}", response_model=ExpenseOut)
+def get_expense(expense_id: uuid.UUID, db: Session = Depends(get_db), _: User = Depends(require_owner)):
+    e = db.get(Expense, expense_id)
+    if e is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "entry not found")
     return _out(db, e)
 
 

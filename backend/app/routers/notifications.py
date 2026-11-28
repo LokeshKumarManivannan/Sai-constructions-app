@@ -67,36 +67,41 @@ def notifications(db: Session = Depends(get_db), user: User = Depends(require_ro
 
 def _customer(db: Session, user: User, since: datetime) -> list[NotificationOut]:
     out: list[NotificationOut] = []
-    for p in db.scalars(visible_projects_query(user)):
-        base = {"project_id": str(p.id), "project_name": p.name}
+    names = {p.id: p.name for p in db.scalars(visible_projects_query(user))}
+    ids = list(names)
 
-        for m in db.scalars(select(Milestone).where(Milestone.project_id == p.id, Milestone.status == MilestoneStatus.payment_due)):
+    def base(pid) -> dict:
+        return {"project_id": str(pid), "project_name": names[pid]}
+
+    if ids:
+
+        for m in db.scalars(select(Milestone).where(Milestone.project_id.in_(ids), Milestone.status == MilestoneStatus.payment_due)):
             at = datetime.combine(m.due_date, time(), UTC) if m.due_date else m.created_at
             out.append(NotificationOut(id=f"due-{m.id}", kind="payment_due", action=True, at=at, amount_paise=m.amount_due_paise,
-                                       name=m.name, due_date=m.due_date.isoformat() if m.due_date else None, **base))
+                                       name=m.name, due_date=m.due_date.isoformat() if m.due_date else None, **base(m.project_id)))
 
-        for c in db.scalars(select(ChangeOrder).where(ChangeOrder.project_id == p.id, ChangeOrder.status == ChangeOrderStatus.sent)):
+        for c in db.scalars(select(ChangeOrder).where(ChangeOrder.project_id.in_(ids), ChangeOrder.status == ChangeOrderStatus.sent)):
             out.append(NotificationOut(id=f"co-{c.id}", kind="extra_work", action=True, at=c.sent_at or c.created_at,
-                                       amount_paise=c.amount_paise, name=c.title, **base))
+                                       amount_paise=c.amount_paise, name=c.title, **base(c.project_id)))
 
-        for pay in db.scalars(select(CustomerPayment).where(CustomerPayment.project_id == p.id)):
+        for pay in db.scalars(select(CustomerPayment).where(CustomerPayment.project_id.in_(ids))):
             if pay.status == PaymentStatus.unconfirmed and pay.logged_by_role == Role.owner:
                 out.append(NotificationOut(id=f"chk-{pay.id}", kind="check_payment", action=True, at=pay.created_at,
-                                           amount_paise=pay.amount_paise, **base))
+                                           amount_paise=pay.amount_paise, **base(pay.project_id)))
             elif pay.status == PaymentStatus.confirmed and pay.confirmed_at and pay.confirmed_at >= since and pay.logged_by_role == Role.customer:
                 out.append(NotificationOut(id=f"ok-{pay.id}", kind="payment_confirmed", action=False, at=pay.confirmed_at,
-                                           amount_paise=pay.amount_paise, **base))
+                                           amount_paise=pay.amount_paise, **base(pay.project_id)))
 
-        for u in db.scalars(select(ProgressUpdate).where(ProgressUpdate.project_id == p.id, ProgressUpdate.created_at >= since)):
-            out.append(NotificationOut(id=f"pg-{u.id}", kind="photos", action=False, at=u.created_at, name=u.trade.value, **base))
+        for u in db.scalars(select(ProgressUpdate).where(ProgressUpdate.project_id.in_(ids), ProgressUpdate.created_at >= since)):
+            out.append(NotificationOut(id=f"pg-{u.id}", kind="photos", action=False, at=u.created_at, name=u.trade.value, **base(u.project_id)))
 
-        for ts in db.scalars(select(TradeStatus).where(TradeStatus.project_id == p.id, TradeStatus.changed_at >= since,
+        for ts in db.scalars(select(TradeStatus).where(TradeStatus.project_id.in_(ids), TradeStatus.changed_at >= since,
                                                        TradeStatus.state != TradeState.not_started)):
             out.append(NotificationOut(id=f"tr-{ts.id}-{ts.state.value}", kind=f"trade_{ts.state.value}", action=False, at=ts.changed_at,
-                                       name=ts.trade.value, **base))
+                                       name=ts.trade.value, **base(ts.project_id)))
 
-        for d in db.scalars(select(Document).where(Document.project_id == p.id, Document.visibility == Visibility.customer, Document.created_at >= since)):
-            out.append(NotificationOut(id=f"doc-{d.id}", kind="document", action=False, at=d.created_at, name=d.title, **base))
+        for d in db.scalars(select(Document).where(Document.project_id.in_(ids), Document.visibility == Visibility.customer, Document.created_at >= since)):
+            out.append(NotificationOut(id=f"doc-{d.id}", kind="document", action=False, at=d.created_at, name=d.title, **base(d.project_id)))
 
     return out
 
@@ -112,36 +117,41 @@ def _owner(db: Session, user: User, since: datetime) -> list[NotificationOut]:
             names[uid] = u.full_name if u else ""
         return names[uid]
 
-    for p in db.scalars(visible_projects_query(user)):
-        base = {"project_id": str(p.id), "project_name": p.name}
+    names = {p.id: p.name for p in db.scalars(visible_projects_query(user))}
+    ids = list(names)
 
-        for pay in db.scalars(select(CustomerPayment).where(CustomerPayment.project_id == p.id)):
+    def base(pid) -> dict:
+        return {"project_id": str(pid), "project_name": names[pid]}
+
+    if ids:
+
+        for pay in db.scalars(select(CustomerPayment).where(CustomerPayment.project_id.in_(ids))):
             if pay.status == PaymentStatus.unconfirmed and pay.logged_by_role == Role.customer:
                 out.append(NotificationOut(id=f"cf-{pay.id}", kind="confirm_payment", action=True, at=pay.created_at,
-                                           amount_paise=pay.amount_paise, by=who(pay.logged_by), **base))
+                                           amount_paise=pay.amount_paise, by=who(pay.logged_by), **base(pay.project_id)))
             elif pay.status == PaymentStatus.disputed:
                 out.append(NotificationOut(id=f"dp-{pay.id}", kind="disputed", action=True, at=pay.created_at,
-                                           amount_paise=pay.amount_paise, **base))
+                                           amount_paise=pay.amount_paise, **base(pay.project_id)))
 
-        for m in db.scalars(select(Milestone).where(Milestone.project_id == p.id, Milestone.status == MilestoneStatus.payment_due,
+        for m in db.scalars(select(Milestone).where(Milestone.project_id.in_(ids), Milestone.status == MilestoneStatus.payment_due,
                                                     Milestone.due_date < today)):
             out.append(NotificationOut(id=f"od-{m.id}", kind="overdue", action=True, at=datetime.combine(m.due_date, time(), UTC),
-                                       amount_paise=m.amount_due_paise, name=m.name, due_date=m.due_date.isoformat(), **base))
+                                       amount_paise=m.amount_due_paise, name=m.name, due_date=m.due_date.isoformat(), **base(m.project_id)))
 
-        for c in db.scalars(select(ChangeOrder).where(ChangeOrder.project_id == p.id, ChangeOrder.decided_at >= since,
+        for c in db.scalars(select(ChangeOrder).where(ChangeOrder.project_id.in_(ids), ChangeOrder.decided_at >= since,
                                                       ChangeOrder.status.in_([ChangeOrderStatus.approved, ChangeOrderStatus.rejected]))):
             out.append(NotificationOut(id=f"cd-{c.id}", kind="extra_decided", action=False, at=c.decided_at, amount_paise=c.amount_paise,
-                                       name=c.title, status=c.status.value, **base))
+                                       name=c.title, status=c.status.value, **base(c.project_id)))
 
-        for u in db.scalars(select(ProgressUpdate).where(ProgressUpdate.project_id == p.id, ProgressUpdate.created_at >= since,
+        for u in db.scalars(select(ProgressUpdate).where(ProgressUpdate.project_id.in_(ids), ProgressUpdate.created_at >= since,
                                                          ProgressUpdate.posted_by != user.id)):
             out.append(NotificationOut(id=f"pg-{u.id}", kind="photos", action=False, at=u.created_at, name=u.trade.value,
-                                       by=who(u.posted_by), **base))
+                                       by=who(u.posted_by), **base(u.project_id)))
 
-        for e in db.scalars(select(Expense).where(Expense.project_id == p.id, Expense.status == ExpenseStatus.active,
+        for e in db.scalars(select(Expense).where(Expense.project_id.in_(ids), Expense.status == ExpenseStatus.active,
                                                   Expense.spent_from_advance_of.is_not(None), Expense.created_at >= since)):
             out.append(NotificationOut(id=f"sp-{e.id}", kind="supervisor_spent", action=False, at=e.created_at,
-                                       amount_paise=e.amount_paise, name=e.reason, by=who(e.created_by), **base))
+                                       amount_paise=e.amount_paise, name=e.reason, by=who(e.created_by), **base(e.project_id)))
 
     active = list(db.scalars(select(Expense).where(Expense.status == ExpenseStatus.active)))
     missing = [e for e in active if not books.is_tagged(e)]

@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Image } from 'react-native';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { PhotoPicker } from '@/features/files/PhotoPicker';
@@ -12,6 +13,7 @@ import {
   OUT_MODES,
   PAYEE_TYPES,
   TRADES,
+  type Expense,
   type ExpenseCategory,
   type OutMode,
   type Payee,
@@ -40,6 +42,25 @@ export default function PayOut() {
   const [bill, setBill] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Editing: load the entry and fill the form; saving replaces it (the old one is kept as history).
+  const { correctsId } = useLocalSearchParams<{ correctsId?: string }>();
+  const [billUrl, setBillUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!correctsId) return;
+    api<Expense>(`/expenses/${correctsId}`).then((e) => {
+      setPayee({ id: e.payee_id, name: e.payee_name, type: e.payee_type } as Payee);
+      setAmount(String(e.amount_paise / 100));
+      setMode(e.mode);
+      setTxn(e.bank_txn_id ?? '');
+      setPaidOn(e.paid_on);
+      setProjectId(e.project_id ?? 'none');
+      setCategory(e.category);
+      setTrade(e.trade);
+      setReason(e.reason ?? '');
+      setBill(e.bill_file_id);
+      setBillUrl(e.bill_url);
+    });
+  }, [correctsId]);
 
   function choosePayee(p: Payee) {
     setPayee(p);
@@ -73,6 +94,7 @@ export default function PayOut() {
           trade,
           reason: reason || null,
           bill_file_id: bill,
+          corrects_id: correctsId ?? null,
         },
       });
       router.back();
@@ -86,6 +108,8 @@ export default function PayOut() {
   const ps = projects.data ?? [];
   return (
     <Screen>
+      {correctsId && <Stack.Screen options={{ title: t('books.editPayment') }} />}
+      {correctsId && <Muted>{t('books.editNote')}</Muted>}
       <Card>
         <Title>{t('books.payee')}</Title>
         {payee ? (
@@ -129,7 +153,15 @@ export default function PayOut() {
         <Muted>{t('books.trade')}</Muted>
         <ChipPicker options={TRADES} value={trade} onChange={(v) => setTrade(v === trade ? null : v)} labelOf={(x) => t(`trade.${x}`)} />
         <Field label={t('books.reason')} value={reason} onChangeText={setReason} />
-        <PhotoPicker projectId={projectId === 'none' ? null : projectId} label={t('books.bill')} onUploaded={(ids) => setBill(ids[0] ?? null)} />
+        {billUrl && bill && <Image source={{ uri: billUrl }} style={{ width: 80, height: 80, borderRadius: 8 }} />}
+        <PhotoPicker
+          projectId={projectId === 'none' ? null : projectId}
+          label={t('books.bill')}
+          onUploaded={(ids) => {
+            setBill(ids[0] ?? null);
+            setBillUrl(null);
+          }}
+        />
         <ErrorText>{error}</ErrorText>
         <BigButton
           label={t('books.save')}

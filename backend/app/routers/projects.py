@@ -1,4 +1,5 @@
 import uuid
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, select
@@ -6,10 +7,11 @@ from sqlalchemy.orm import Session
 
 from app.auth.deps import current_user, require_owner
 from app.db import get_db
-from app.models import Customer, Milestone, MilestoneStatus, Project, Role, User
+from app.models import CustomerPayment, Expense, Customer, Milestone, MilestoneStatus, Project, Role, User
 from app.routers.customers import phone_or_none
 from app.schemas import ProjectIn, ProjectOut, ProjectSiteOut, ProjectUpdate, ProjectWithCustomerIn
 from app.services import audit
+from app.services import project_removal
 from app.services.bank import ensure_site_codes
 from app.services.access import get_project_for, supervisor_trades, visible_projects_query
 
@@ -33,19 +35,60 @@ def _out(db: Session, user: User, p: Project) -> ProjectOut | ProjectSiteOut:
             func.count(Milestone.id).filter(Milestone.status != MilestoneStatus.pending),
         ).where(Milestone.project_id == p.id)
     ).one()
-    return ProjectOut.model_validate(p).model_copy(
-        update={"customer_name": customer.name if customer else "", "milestones_total": total, "milestones_done": done}
-    )
+    update = {"customer_name": customer.name if customer else "", "milestones_total": total, "milestones_done": done}
+    if user.role == Role.owner:
+        update["has_money"] = project_removal.money_count(db, p.id) > 0
+    return ProjectOut.model_validate(p).model_copy(update=update)
 
 
 @router.get("", response_model=list[ProjectOut] | list[ProjectSiteOut])
 def list_projects(
-    customer_id: uuid.UUID | None = None, db: Session = Depends(get_db), user: User = Depends(current_user)
+    customer_id: uuid.UUID | None = None,
+    archived: bool = False,  # owner: list archived projects instead
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
 ):
     stmt = visible_projects_query(user).order_by(Project.created_at.desc())
+    if user.role == Role.owner:
+        stmt = stmt.where(Project.archived_at.is_not(None) if archived else Project.archived_at.is_(None))
     if customer_id is not None:
         stmt = stmt.where(Project.customer_id == customer_id)
-    return [_out(db, user, p) for p in db.scalars(stmt).all()]
+    projects = list(db.scalars(stmt).all())
+    if user.role == Role.supervisor:
+        return [_out(db, user, p) for p in projects]
+    return _out_many(db, user, projects)
+
+
+def _out_many(db: Session, user: User, projects: list[Project]) -> list[ProjectOut]:
+    """Same as _out for a list, in 4 queries instead of 4 per project (each query is a network round trip)."""
+    ids = [p.id for p in projects]
+    if not ids:
+        return []
+    names = dict(db.execute(select(Customer.id, Customer.name).where(Customer.id.in_({p.customer_id for p in projects}))).all())
+    counts = {
+        pid: (total, done)
+        for pid, total, done in db.execute(
+            select(
+                Milestone.project_id,
+                func.count(Milestone.id),
+                func.count(Milestone.id).filter(Milestone.status != MilestoneStatus.pending),
+            )
+            .where(Milestone.project_id.in_(ids))
+            .group_by(Milestone.project_id)
+        ).all()
+    }
+    with_money: set = set()
+    if user.role == Role.owner:
+        with_money = set(db.scalars(select(CustomerPayment.project_id).where(CustomerPayment.project_id.in_(ids)).distinct()))
+        with_money |= set(db.scalars(select(Expense.project_id).where(Expense.project_id.in_(ids)).distinct()))
+    out = []
+    for p in projects:
+        total, done = counts.get(p.id, (0, 0))
+        update = {"customer_name": names.get(p.customer_id, ""), "milestones_total": total, "milestones_done": done}
+        if user.role == Role.owner:
+            update["has_money"] = p.id in with_money
+        out.append(ProjectOut.model_validate(p).model_copy(update=update))
+    return out
 
 
 @router.post("", response_model=ProjectOut, status_code=201)
@@ -114,3 +157,35 @@ def update_project(
     audit.record(db, user, "update", "project", p.id, before=before, after=audit.snapshot(p))
     db.commit()
     return _out(db, user, p)
+
+
+@router.post("/{project_id}/archive", response_model=ProjectOut)
+def archive_project(project_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(require_owner)):
+    p = get_project_for(db, user, project_id)
+    if p.archived_at is None:
+        before = audit.snapshot(p)
+        p.archived_at = datetime.now(UTC)
+        audit.record(db, user, "archive", "project", p.id, before=before, after=audit.snapshot(p))
+        db.commit()
+    return _out(db, user, p)
+
+
+@router.post("/{project_id}/unarchive", response_model=ProjectOut)
+def unarchive_project(project_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(require_owner)):
+    p = get_project_for(db, user, project_id)
+    if p.archived_at is not None:
+        before = audit.snapshot(p)
+        p.archived_at = None
+        audit.record(db, user, "unarchive", "project", p.id, before=before, after=audit.snapshot(p))
+        db.commit()
+    return _out(db, user, p)
+
+
+@router.delete("/{project_id}", status_code=204)
+def delete_project(project_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(require_owner)):
+    p = get_project_for(db, user, project_id)
+    if project_removal.money_count(db, p.id):
+        raise HTTPException(status.HTTP_409_CONFLICT, "This project has money recorded, so it is kept for the books. Archive it instead.")
+    audit.record(db, user, "delete", "project", p.id, before=audit.snapshot(p))
+    project_removal.delete_project(db, p)
+    db.commit()

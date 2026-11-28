@@ -83,6 +83,7 @@ class ExpenseOut(BaseModel):
     bank_txn_id: str | None
     reason: str | None
     bill_url: str | None = None
+    bill_file_id: uuid.UUID | None = None
     paid_on: date
     spent_from_advance_of: uuid.UUID | None
     recipient_confirmed_at: datetime | None

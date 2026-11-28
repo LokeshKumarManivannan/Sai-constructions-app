@@ -1,6 +1,7 @@
 import { Text } from '@/ui/Text';
 import { useState } from 'react';
 import { Image, Pressable } from 'react-native';
+import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { api } from '@/lib/api';
@@ -75,6 +76,14 @@ export function ExpenseCard({ e, onChanged, startOpen = false }: { e: Expense; o
             setOpen(false);
             onChanged();
           }}
+        />
+      )}
+      {!voided && (
+        <BigButton
+          label={t('books.edit')}
+          icon="create-outline"
+          variant="secondary"
+          onPress={() => router.push({ pathname: '/owner/pay-out', params: { correctsId: e.id } })}
         />
       )}
       {!voided && e.tagged && <BigButton label={t('books.void')} icon="close" variant="danger" onPress={voidIt} />}
