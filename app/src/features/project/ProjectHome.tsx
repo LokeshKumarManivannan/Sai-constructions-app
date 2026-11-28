@@ -13,9 +13,10 @@ import { Text } from '@/ui/Text';
 import { colors, font, lift, radius, space } from '@/ui/theme';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
-export type Section = 'money' | 'extra' | 'progress' | 'expenses' | 'documents' | 'handover' | 'team' | 'milestones' | 'details';
+export type Section = 'quote' | 'money' | 'extra' | 'progress' | 'expenses' | 'documents' | 'handover' | 'team' | 'milestones' | 'details';
 
 export const SECTIONS: { key: Section; icon: IconName }[] = [
+  { key: 'quote', icon: 'document-text-outline' },
   { key: 'money', icon: 'arrow-down-circle-outline' },
   { key: 'expenses', icon: 'arrow-up-circle-outline' },
   { key: 'progress', icon: 'images-outline' },

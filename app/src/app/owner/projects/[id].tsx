@@ -5,6 +5,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { RemoveProjectCard } from '@/features/project/RemoveProjectCard';
+import { QuoteSection } from '@/features/quotes/QuoteSection';
 
 import { ProjectExpenses } from '@/features/books/ProjectExpenses';
 import { DocumentList } from '@/features/documents/DocumentList';
@@ -62,6 +63,7 @@ export default function OwnerProject() {
           <InviteSection projectId={project.id} />
         </>
       )}
+      {section === 'quote' && <QuoteSection project={project} onProjectChanged={reload} />}
       {section === 'money' && <PaymentsSection projectId={project.id} />}
       {section === 'extra' && (
         <>

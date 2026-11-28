@@ -384,3 +384,98 @@ export interface MoneyRequest {
   expense_id: string | null;
   created_at: string;
 }
+
+// ---------- quotes ----------
+export interface TierItem {
+  name: string;
+  spec: string;
+  brand: string;
+  allowance_paise: number | null;
+  link: string | null;
+  photo_file_id: string | null;
+  photo_url?: string | null;
+}
+export interface TierSection {
+  title: string;
+  items: TierItem[];
+}
+export interface ExtraLine {
+  name: string;
+  note: string;
+  rate_paise: number | null;
+  unit: string;
+}
+export interface Tier {
+  id: string;
+  name: string;
+  rate_per_sqft_paise: number;
+  note: string;
+  sections: TierSection[];
+  extras: ExtraLine[];
+  seq: number;
+}
+export interface AreaLine {
+  label: string;
+  len_ft: number;
+  len_in: number;
+  wid_ft: number;
+  wid_in: number;
+  sqft: number;
+}
+export interface FixedLine {
+  label: string;
+  note: string;
+  amount_paise: number;
+}
+export interface Phase {
+  name: string;
+  weeks: number;
+}
+export interface PayRow {
+  label: string;
+  amount_paise: number;
+  percent: number | null;
+  when: string;
+  due_date: string | null;
+}
+export type PlanKind = 'stages' | 'every_days' | 'custom';
+export interface PaymentPlan {
+  kind: PlanKind;
+  every_days: number | null;
+  advance_percent: number | null;
+  count: number | null;
+  rows: PayRow[];
+}
+export interface QuoteData {
+  tier_id: string | null;
+  tier_name: string;
+  rate_per_sqft_paise: number;
+  sections: TierSection[];
+  extras: ExtraLine[];
+  areas: AreaLine[];
+  fixed: FixedLine[];
+  discount_paise: number;
+  discount_note: string;
+  start_date: string | null;
+  phases: Phase[];
+  payment: PaymentPlan;
+  valid_days: number;
+  notes: string;
+}
+export type QuoteStatus = 'draft' | 'sent' | 'changes_requested' | 'accepted' | 'superseded';
+export interface Quote {
+  id: string;
+  project_id: string;
+  version: number;
+  status: QuoteStatus;
+  data: QuoteData;
+  total_paise: number;
+  built_up_sqft: number;
+  area_paise: number;
+  fixed_paise: number;
+  payment_total_paise: number;
+  sent_at: string | null;
+  decided_at: string | null;
+  customer_note: string | null;
+  created_at: string;
+}

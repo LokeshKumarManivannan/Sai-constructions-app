@@ -25,7 +25,9 @@ export type Notification = {
     | 'bank_to_explain'
     | 'bank_statement_due'
     | 'bank_gap'
-    | 'money_request';
+    | 'money_request'
+    | 'quote_sent'
+    | 'quote_decided';
   action: boolean;
   project_id: string | null;
   project_name: string | null;

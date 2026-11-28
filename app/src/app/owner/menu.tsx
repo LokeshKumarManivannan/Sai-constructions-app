@@ -18,6 +18,7 @@ export default function OwnerMenu() {
       { icon: 'person', label: t('menu.customers'), href: '/owner/customers' },
       { icon: 'people', label: t('menu.supervisors'), href: '/owner/supervisors' },
       { icon: 'hand-left', label: t('mreq.title'), href: '/owner/money-requests' },
+      { icon: 'layers', label: t('quote.tiers'), href: '/owner/tiers' },
     ],
     [
       { icon: 'business', label: t('bank.title'), href: '/owner/bank' },

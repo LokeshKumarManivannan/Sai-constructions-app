@@ -27,6 +27,8 @@ from app.models import (
     PaymentStatus,
     ProgressUpdate,
     Project,
+    Quote,
+    QuoteStatus,
     Role,
     TradeState,
     TradeStatus,
@@ -43,9 +45,9 @@ NEWS_DAYS = 30
 
 class NotificationOut(BaseModel):
     id: str
-    # customer: payment_due | extra_work | check_payment | payment_confirmed | photos | document | trade_ongoing | trade_done
+    # customer: quote_sent | payment_due | extra_work | check_payment | payment_confirmed | photos | document | trade_ongoing | trade_done
     # owner: confirm_payment | disputed | overdue | untagged | extra_decided | photos | supervisor_spent
-    #        | bank_to_explain | bank_statement_due | bank_gap | money_request
+    #        | bank_to_explain | bank_statement_due | bank_gap | money_request | quote_decided
     kind: str
     action: bool
     project_id: str | None = None
@@ -82,6 +84,10 @@ def _customer(db: Session, user: User, since: datetime) -> list[NotificationOut]
             at = datetime.combine(m.due_date, time(), UTC) if m.due_date else m.created_at
             out.append(NotificationOut(id=f"due-{m.id}", kind="payment_due", action=True, at=at, amount_paise=m.amount_due_paise,
                                        name=m.name, due_date=m.due_date.isoformat() if m.due_date else None, **base(m.project_id)))
+
+        for q in db.scalars(select(Quote).where(Quote.project_id.in_(ids), Quote.status == QuoteStatus.sent)):
+            out.append(NotificationOut(id=f"qt-{q.id}", kind="quote_sent", action=True, at=q.sent_at or q.created_at,
+                                       amount_paise=q.total_paise, name=str(q.version), **base(q.project_id)))
 
         for c in db.scalars(select(ChangeOrder).where(ChangeOrder.project_id.in_(ids), ChangeOrder.status == ChangeOrderStatus.sent)):
             out.append(NotificationOut(id=f"co-{c.id}", kind="extra_work", action=True, at=c.sent_at or c.created_at,
@@ -155,6 +161,11 @@ def _owner(db: Session, user: User, since: datetime) -> list[NotificationOut]:
                                                   Expense.spent_from_advance_of.is_not(None), Expense.created_at >= since)):
             out.append(NotificationOut(id=f"sp-{e.id}", kind="supervisor_spent", action=False, at=e.created_at,
                                        amount_paise=e.amount_paise, name=e.reason, by=who(e.created_by), **base(e.project_id)))
+
+    for q in db.scalars(select(Quote).where(Quote.status.in_([QuoteStatus.accepted, QuoteStatus.changes_requested]), Quote.decided_at >= since)):
+        out.append(NotificationOut(id=f"qd-{q.id}", kind="quote_decided", action=q.status == QuoteStatus.changes_requested,
+                                   at=q.decided_at, amount_paise=q.total_paise, status=q.status.value, name=q.customer_note or "",
+                                   project_id=str(q.project_id), project_name=db.get(Project, q.project_id).name))
 
     for r in db.scalars(select(MoneyRequest).where(MoneyRequest.status == MoneyRequestStatus.pending)):
         out.append(NotificationOut(id=f"mr-{r.id}", kind="money_request", action=True, at=r.created_at, amount_paise=r.amount_paise,
