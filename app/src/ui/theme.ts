@@ -1,23 +1,23 @@
 /**
- * Sai Constructions look: light concrete canvas, white cards, near-black for the main action and big
- * numbers, laterite (the logo's Chettinad brick) for progress and highlights. Status colours always
- * pair with an icon (UX rule 4).
+ * Sai Constructions look: light grey canvas, white cards, near-black for the main action and big
+ * numbers, bold orange (brick fired bright) for progress, highlights and the logo. Status colours
+ * always pair with an icon (UX rule 4).
  */
 export const colors = {
-  bg: '#ECEBE8', // concrete canvas
+  bg: '#F0EFED', // canvas
   card: '#FFFFFF',
-  text: '#14120F', // ink
-  muted: '#77716B',
-  border: '#E2DFDA',
-  brand: '#C1502E', // laterite: progress, highlights, logo
-  brandDeep: '#8E3B2E',
+  text: '#111111', // ink
+  muted: '#76716C',
+  border: '#E3E0DC',
+  brand: '#E8642C', // orange: progress, highlights, logo
+  brandDeep: '#B9471A',
   brandText: '#FFFFFF',
-  brandSoft: '#F7E7E0',
-  ink: '#14120F', // main buttons, selected chips, dark pills
+  brandSoft: '#FBE6DB',
+  ink: '#111111', // main buttons, selected chips, dark pills
   inkSoft: '#2A2723',
-  accent: '#C1502E',
-  accentSoft: '#F7E7E0',
-  track: '#DEDAD4', // empty part of bars and ticks
+  accent: '#E8642C',
+  accentSoft: '#FBE6DB',
+  track: '#DDD9D4', // empty part of bars and ticks
   good: '#2F8F5B',
   goodBg: '#E3F2E9',
   warn: '#A8660F',

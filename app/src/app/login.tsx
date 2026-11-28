@@ -9,11 +9,11 @@ import { homeFor } from '@/auth/RoleGate';
 import { api, ApiError } from '@/lib/api';
 import { confirmFirebaseCode, firebaseErrorKey, getAuthConfig, RECAPTCHA_ID, sendFirebaseCode, type AuthConfig } from '@/lib/firebasePhone';
 import type { User } from '@/lib/types';
-import { BuildingProgress } from '@/ui/BuildingProgress';
+import { Logo } from '@/ui/Logo';
 import { BigButton, BrickPattern, ErrorText, Field, Muted } from '@/ui/components';
 import { Wordmark } from '@/ui/header';
 import { Text } from '@/ui/Text';
-import { colors, font, radius, space } from '@/ui/theme';
+import { colors, font, radius, serifItalic, space } from '@/ui/theme';
 
 export default function Login() {
   const { t, i18n } = useTranslation();
@@ -78,25 +78,29 @@ export default function Login() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.brandDeep }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.ink }}>
       <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
-        <View style={{ padding: space.l, paddingBottom: space.xl * 1.5, overflow: 'hidden' }}>
+        <View style={{ padding: space.l, paddingBottom: space.xl * 1.5, overflow: 'hidden', minHeight: 340 }}>
           <BrickPattern />
+          <View pointerEvents="none" style={{ position: 'absolute', right: -40, bottom: -30, opacity: 0.22 }}>
+            <Logo size={260} onDark />
+          </View>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Wordmark size={18} />
+            <Wordmark size={17} />
             <Pressable
+              accessibilityLabel={t('common.language')}
               onPress={() => setLanguage(i18n.language === 'ta' ? 'en' : 'ta')}
-              style={{ paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.55)' }}
+              style={{ paddingHorizontal: 14, height: 36, justifyContent: 'center', borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.12)' }}
             >
               <Text style={{ color: colors.brandText, fontWeight: '600' }}>{t('common.language')}</Text>
             </Pressable>
           </View>
-          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.l, marginTop: space.xl }}>
-            <View style={{ flex: 1, gap: space.s }}>
-              <Text style={{ fontSize: font.hero + 4, fontWeight: '800', color: colors.brandText, lineHeight: 38 }}>{t('login.headline')}</Text>
-              <Text style={{ fontSize: font.body, color: 'rgba(255,255,255,0.75)' }}>{t('login.sub')}</Text>
-            </View>
-            <BuildingProgress total={5} done={3} size="large" onDark />
+          <View style={{ marginTop: space.xl * 1.5, gap: space.s, maxWidth: 520 }}>
+            <Text style={{ fontSize: 38, fontWeight: '700', color: colors.brandText }}>
+              {t('login.headline')}{' '}
+              <Text style={{ fontSize: 44, color: colors.brand, fontFamily: serifItalic, fontWeight: '400' }}>{t('login.headlineAccent')}</Text>
+            </Text>
+            <Text style={{ fontSize: font.body, color: 'rgba(255,255,255,0.72)' }}>{t('login.sub')}</Text>
           </View>
         </View>
 
