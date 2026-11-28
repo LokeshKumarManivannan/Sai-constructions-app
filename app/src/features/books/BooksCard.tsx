@@ -4,12 +4,10 @@ import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { useAuth } from '@/auth/AuthContext';
-import { formatINR } from '@/lib/money';
 import { useApi } from '@/lib/useApi';
 import type { BooksSummary } from '@/lib/types';
-import { BigNumber, Card, TickBar } from '@/ui/components';
 import { Text } from '@/ui/Text';
-import { colors, font, lift, radius, serifItalic, space } from '@/ui/theme';
+import { colors, font, lift, radius, space } from '@/ui/theme';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -17,9 +15,6 @@ function greeting(t: (k: string) => string) {
   const h = new Date().getHours();
   return h < 12 ? t('owner.morning') : h < 17 ? t('owner.afternoon') : t('owner.evening');
 }
-
-/** ₹12,40,000 -> { value: "12,40,000" } so the rupee sign can be drawn small. */
-const digits = (paise: number) => formatINR(paise).replace('₹', '').trim();
 
 function Action({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   return (
@@ -34,49 +29,17 @@ function Action({ icon, label, onPress }: { icon: IconName; label: string; onPre
   );
 }
 
-/** Owner home top: what customers still owe, this month in and out, what needs doing, quick actions. */
+/** Owner home top: greeting, what needs fixing, quick actions. No totals here: anyone can glance at the screen. */
 export function BooksCard() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { user } = useAuth();
   const { data } = useApi<BooksSummary>('/books/summary');
-  const received = (data?.sites ?? []).reduce((a, s) => a + s.received_paise, 0);
-  const toCollect = data?.to_collect_paise ?? 0;
-  const collected = received + toCollect > 0 ? received / (received + toCollect) : 0;
 
   return (
     <View style={{ gap: space.l }}>
-      <View style={{ gap: 2 }}>
-        <Text style={{ color: colors.muted, fontSize: font.body }}>
-          {greeting(t)}, {user?.full_name?.split(' ')[0]}
-        </Text>
-        <BigNumber value={digits(toCollect)} unit="₹" unitBefore />
-        <Text style={{ fontSize: font.hero, fontWeight: '700' }}>
-          {t('home.stillTo')}{' '}
-          <Text style={{ fontSize: font.hero + 6, fontFamily: i18n.language === 'ta' ? undefined : serifItalic, fontWeight: i18n.language === 'ta' ? '700' : '400' }}>
-            {t('home.collect')}
-          </Text>
-        </Text>
-      </View>
-
-      <Card>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Text style={{ color: colors.muted, fontSize: font.small }}>{t('home.collectedSoFar')}</Text>
-          <View style={{ backgroundColor: colors.ink, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 5 }}>
-            <Text style={{ color: colors.brandText, fontSize: 13, fontWeight: '600' }}>{Math.round(collected * 100)}%</Text>
-          </View>
-        </View>
-        <TickBar fraction={collected} />
-        <View style={{ flexDirection: 'row', marginTop: space.xs }}>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={{ fontSize: font.title, fontWeight: '700' }}>{formatINR(data?.received_month_paise ?? 0)}</Text>
-            <Text style={{ color: colors.muted, fontSize: 13 }}>{t('books.receivedMonth')}</Text>
-          </View>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={{ fontSize: font.title, fontWeight: '700' }}>{formatINR(data?.spent_month_paise ?? 0)}</Text>
-            <Text style={{ color: colors.muted, fontSize: 13 }}>{t('books.spentMonth')}</Text>
-          </View>
-        </View>
-      </Card>
+      <Text style={{ color: colors.muted, fontSize: font.body + 2 }}>
+        {greeting(t)}, <Text style={{ fontSize: font.body + 2, fontWeight: '600' }}>{user?.full_name?.split(' ')[0]}</Text>
+      </Text>
 
       {data && data.untagged_count > 0 && (
         <Pressable
