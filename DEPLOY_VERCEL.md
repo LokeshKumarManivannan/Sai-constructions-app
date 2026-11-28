@@ -25,7 +25,7 @@ Everything is done in the browser. Keep a notes file open: you will copy two URL
 ## 2. Add the database (Neon)
 
 1. In the `sai-api` project → **Storage** tab → **Create Database** → **Neon** (Postgres).
-2. Pick the region closest to India (Singapore or Mumbai if offered), free plan.
+2. Pick the region closest to India (Singapore or Mumbai if offered), free plan. The API region in `backend/vercel.json` must match it (`sin1` for Singapore, `bom1` for Mumbai): every database call crosses that distance.
 3. Connect it to `sai-api` for **Production** and **Preview**.
 4. In **Settings → Environment Variables**, check there is a `DATABASE_URL`. It should be the
    **pooled** connection (its host contains `-pooler`). If Neon added several URLs, set
