@@ -1,40 +1,53 @@
 /**
- * Sai Constructions look: laterite red (Chettinad brick) and charcoal on cement, with gold for
- * progress. Status colours always pair with an icon (UX rule 4).
+ * Sai Constructions look: light grey canvas, white cards, near-black for the main action and big
+ * numbers, bold orange (brick fired bright) for progress, highlights and the logo. Status colours
+ * always pair with an icon (UX rule 4).
  */
 export const colors = {
-  bg: '#F2F0ED', // cement
+  bg: '#F0EFED', // canvas
   card: '#FFFFFF',
-  text: '#26211F', // ink
-  muted: '#6B625E',
-  border: '#E2DCD8',
-  brand: '#8E3B2E', // laterite (headers, hero panels)
-  brandDeep: '#74301F',
+  text: '#111111', // ink
+  muted: '#76716C',
+  border: '#E3E0DC',
+  brand: '#E8642C', // orange: progress, highlights, logo
+  brandDeep: '#B9471A',
   brandText: '#FFFFFF',
-  brandSoft: '#F4E6E2',
-  ink: '#3A3634', // charcoal (main buttons, selected chips)
-  accent: '#C9A227', // gold (progress, highlights)
-  accentSoft: '#FBF3DC',
-  good: '#1B7F4C',
-  goodBg: '#E2F3EA',
-  warn: '#8A5A00',
-  warnBg: '#FBEFD2',
-  bad: '#B42318',
-  badBg: '#FBE3E1',
+  brandSoft: '#FBE6DB',
+  ink: '#111111', // main buttons, selected chips, dark pills
+  inkSoft: '#2A2723',
+  accent: '#E8642C',
+  accentSoft: '#FBE6DB',
+  track: '#DDD9D4', // empty part of bars and ticks
+  good: '#2F8F5B',
+  goodBg: '#E3F2E9',
+  warn: '#A8660F',
+  warnBg: '#FBEFD9',
+  bad: '#C2352B',
+  badBg: '#FBE4E1',
 };
 
 export const space = { xs: 4, s: 8, m: 16, l: 24, xl: 32 };
 
 export const font = {
-  small: 15,
-  body: 17,
-  title: 21,
-  hero: 26,
+  small: 14,
+  body: 16,
+  title: 20,
+  hero: 28,
   big: 34, // money amounts
+  display: 52, // the one big number on a screen
 };
 
-/** Catamaran (Pria Ravichandran): one family drawn for Tamil and Latin together, with lining figures for money. */
+/** English: Inter (close to Apple's SF, free on every platform). Tamil: Catamaran, drawn for Tamil and
+ *  Latin together with lining figures. Text picks the set for the current language. */
 export const family = {
+  regular: 'Inter_400Regular',
+  medium: 'Inter_500Medium',
+  semibold: 'Inter_600SemiBold',
+  bold: 'Inter_700Bold',
+  heavy: 'Inter_800ExtraBold',
+};
+
+export const tamilFamily: Record<keyof typeof family, string> = {
   regular: 'Catamaran_400Regular',
   medium: 'Catamaran_500Medium',
   semibold: 'Catamaran_600SemiBold',
@@ -42,6 +55,18 @@ export const family = {
   heavy: 'Catamaran_800ExtraBold',
 };
 
-export const radius = { hero: 20, card: 14, control: 12, pill: 999 };
+/** One accent word in a headline ("₹12,40,000 to *collect*"), English only. */
+export const serifItalic = 'InstrumentSerif_400Regular_Italic';
+
+export const radius = { hero: 28, card: 24, control: 16, pill: 999 };
+
+/** Cards float on the canvas with a hairline shadow instead of a border. */
+export const lift = {
+  shadowColor: '#14120F',
+  shadowOpacity: 0.05,
+  shadowRadius: 10,
+  shadowOffset: { width: 0, height: 2 },
+  elevation: 1,
+};
 
 export const minTouch = 52; // buttons ≥ 48 px

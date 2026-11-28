@@ -5,11 +5,11 @@ import { Logo } from './Logo';
 import { Text } from './Text';
 import { colors, family } from './theme';
 
-/** Laterite header used by every stack. */
+/** Light header on the canvas, used by every stack. */
 export const headerOptions = {
-  headerStyle: { backgroundColor: colors.brand },
-  headerTintColor: colors.brandText,
-  headerTitleStyle: { fontFamily: family.bold, fontSize: 19, color: colors.brandText },
+  headerStyle: { backgroundColor: colors.bg },
+  headerTintColor: colors.ink,
+  headerTitleStyle: { fontFamily: family.semibold, fontSize: 17, color: colors.ink },
   headerShadowVisible: false,
   headerRight: () => <HeaderActions />,
   contentStyle: { backgroundColor: colors.bg },
@@ -19,10 +19,10 @@ export const headerOptions = {
 export function Wordmark({ size = 20, light = true }: { size?: number; light?: boolean }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-      <View style={{ width: size * 2, height: size * 2, borderRadius: 10, backgroundColor: '#F2F0ED', alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: size * 2, height: size * 2, borderRadius: size, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' }}>
         <Logo size={size * 1.7} />
       </View>
-      <Text style={{ fontFamily: family.heavy, fontSize: size, color: light ? colors.brandText : colors.brand }}>Sai Constructions</Text>
+      <Text style={{ fontFamily: family.heavy, fontSize: size, color: light ? colors.brandText : colors.ink }}>Sai Constructions</Text>
     </View>
   );
 }
@@ -32,11 +32,11 @@ export function HeaderTitle({ title }: { title: string }) {
   // Leave room for the language, bell and logout buttons on the right (and the menu on the left).
   const { width } = useWindowDimensions();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: Math.max(140, width - 220) }}>
-      <View style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: '#F2F0ED', alignItems: 'center', justifyContent: 'center' }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: Math.max(160, width - 170) }}>
+      <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' }}>
         <Logo size={26} />
       </View>
-      <Text style={{ fontFamily: family.bold, fontSize: 18, color: colors.brandText, flexShrink: 1 }} numberOfLines={1}>
+      <Text style={{ fontFamily: family.bold, fontSize: 17, color: colors.ink, flexShrink: 1 }} numberOfLines={1}>
         {title}
       </Text>
     </View>

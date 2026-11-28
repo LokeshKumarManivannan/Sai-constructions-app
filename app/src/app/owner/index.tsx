@@ -1,12 +1,16 @@
 import { useState } from 'react';
+import { Pressable, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { BooksCard } from '@/features/books/BooksCard';
 import { ProjectCard } from '@/features/project/ProjectCard';
 import { useApi } from '@/lib/useApi';
-import type { Project } from '@/lib/types';
-import { BigButton, Empty, ErrorText, Field, Loading, Screen, SectionTitle } from '@/ui/components';
+import type { Project, ProjectStatus } from '@/lib/types';
+import { Text } from '@/ui/Text';
+import { colors, font, radius } from '@/ui/theme';
+import { BigButton, ChipPicker, Empty, ErrorText, Field, Loading, Screen } from '@/ui/components';
 
 // Owner home: money at a glance, then every project.
 export default function OwnerHome() {
@@ -14,16 +18,32 @@ export default function OwnerHome() {
   const [q, setQ] = useState('');
   const [showArchived, setShowArchived] = useState(false);
   const { data, error, loading } = useApi<Project[]>(showArchived ? '/projects?archived=true' : '/projects');
+  const [stage, setStage] = useState<'all' | ProjectStatus>('all');
   const needle = q.trim().toLowerCase();
   const projects = (data ?? []).filter(
-    (p) => !needle || p.name.toLowerCase().includes(needle) || p.customer_name.toLowerCase().includes(needle),
+    (p) =>
+      (stage === 'all' || p.status === stage) &&
+      (!needle || p.name.toLowerCase().includes(needle) || p.customer_name.toLowerCase().includes(needle)),
   );
+  const stages = ['all', ...new Set((data ?? []).map((p) => p.status))] as ('all' | ProjectStatus)[];
 
   return (
     <Screen>
       <BooksCard />
-      <SectionTitle icon={showArchived ? 'archive' : 'business'}>{showArchived ? t('remove.archivedList') : t('owner.projects')}</SectionTitle>
-      <BigButton label={t('owner.newProject')} icon="add-circle" onPress={() => router.push('/owner/projects/new')} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
+        <Text style={{ fontSize: font.title + 2, fontWeight: '700' }}>{showArchived ? t('remove.archivedList') : t('owner.projects')}</Text>
+        {!showArchived && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/owner/projects/new')}
+            style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.ink, borderRadius: radius.pill, paddingHorizontal: 14, height: 38 }, pressed && { opacity: 0.8 }]}
+          >
+            <Ionicons name="add" size={18} color={colors.brandText} />
+            <Text style={{ color: colors.brandText, fontWeight: '600' }}>{t('home.new')}</Text>
+          </Pressable>
+        )}
+      </View>
+      {stages.length > 2 && <ChipPicker options={stages} value={stage} onChange={setStage} labelOf={(s) => (s === 'all' ? t('home.allSites') : t(`status.${s}`))} scroll />}
       {(data?.length ?? 0) > 3 && <Field label={t('owner.searchProjects')} value={q} onChangeText={setQ} />}
       <ErrorText>{error}</ErrorText>
       {loading && !data && <Loading />}

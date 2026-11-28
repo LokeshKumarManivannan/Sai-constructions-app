@@ -9,6 +9,8 @@ import {
   Catamaran_800ExtraBold,
   useFonts,
 } from '@expo-google-fonts/catamaran';
+import { InstrumentSerif_400Regular_Italic } from '@expo-google-fonts/instrument-serif';
+import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold } from '@expo-google-fonts/inter';
 import { StatusBar } from 'expo-status-bar';
 import { useTranslation } from 'react-i18next';
 
@@ -24,11 +26,17 @@ export default function RootLayout() {
     Catamaran_600SemiBold,
     Catamaran_700Bold,
     Catamaran_800ExtraBold,
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    Inter_700Bold,
+    Inter_800ExtraBold,
+    InstrumentSerif_400Regular_Italic,
   });
   if (!fontsLoaded) return <Loading />;
   return (
     <AuthProvider>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
       <Stack screenOptions={headerOptions}>
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="login" options={{ headerShown: false }} />

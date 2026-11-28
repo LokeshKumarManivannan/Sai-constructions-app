@@ -21,8 +21,8 @@ export function BuildingProgress({
   const w = size === 'large' ? 96 : 46;
   const slab = size === 'large' ? Math.max(8, Math.min(16, 120 / floors)) : Math.max(4, Math.min(8, 56 / floors));
   const gap = size === 'large' ? 3 : 2;
-  const empty = onDark ? 'rgba(255,255,255,0.14)' : '#DCE2E9';
-  const roofEmpty = onDark ? 'rgba(255,255,255,0.22)' : '#C9D1DB';
+  const empty = onDark ? 'rgba(255,255,255,0.14)' : colors.track;
+  const roofEmpty = onDark ? 'rgba(255,255,255,0.22)' : '#CFCAC4';
   const finished = total > 0 && done >= total;
 
   return (

@@ -7,85 +7,97 @@ import { useAuth } from '@/auth/AuthContext';
 import { formatINR } from '@/lib/money';
 import { useApi } from '@/lib/useApi';
 import type { BooksSummary } from '@/lib/types';
-import { HeroCard } from '@/ui/components';
+import { BigNumber, Card, TickBar } from '@/ui/components';
 import { Text } from '@/ui/Text';
-import { colors, font, radius, space } from '@/ui/theme';
+import { colors, font, lift, radius, serifItalic, space } from '@/ui/theme';
+
+type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
 function greeting(t: (k: string) => string) {
   const h = new Date().getHours();
   return h < 12 ? t('owner.morning') : h < 17 ? t('owner.afternoon') : t('owner.evening');
 }
 
-const soft = 'rgba(255,255,255,0.78)';
+/** ₹12,40,000 -> { value: "12,40,000" } so the rupee sign can be drawn small. */
+const digits = (paise: number) => formatINR(paise).replace('₹', '').trim();
 
-function Figure({ label, paise, icon, color }: { label: string; paise: number; icon: React.ComponentProps<typeof Ionicons>['name']; color: string }) {
+function Action({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   return (
-    <View style={{ flex: 1, gap: 2 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-        <Ionicons name={icon} size={16} color={color} />
-        <Text style={{ color: soft, fontSize: 14 }} numberOfLines={2}>
-          {label}
-        </Text>
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [{ flex: 1, alignItems: 'center', gap: 8 }, pressed && { opacity: 0.7 }]}>
+      <View style={[{ width: 56, height: 56, borderRadius: 28, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' }, lift]}>
+        <Ionicons name={icon} size={24} color={colors.ink} />
       </View>
-      <Text style={{ color: colors.brandText, fontSize: font.title + 1, fontWeight: '800' }} numberOfLines={1}>
-        {formatINR(paise)}
-      </Text>
-    </View>
-  );
-}
-
-function Shortcut({ icon, label, onPress }: { icon: React.ComponentProps<typeof Ionicons>['name']; label: string; onPress: () => void }) {
-  return (
-    <Pressable onPress={onPress} style={({ pressed }) => [{ flex: 1, alignItems: 'center', gap: 6, paddingVertical: space.s }, pressed && { opacity: 0.7 }]}>
-      <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' }}>
-        <Ionicons name={icon} size={22} color={colors.accent} />
-      </View>
-      <Text style={{ color: colors.brandText, fontSize: 13, fontWeight: '600', textAlign: 'center', alignSelf: 'stretch' }} numberOfLines={2}>
+      <Text style={{ fontSize: 13, fontWeight: '500', textAlign: 'center' }} numberOfLines={2}>
         {label}
       </Text>
     </Pressable>
   );
 }
 
-/** Owner home hero: this month's money in and out, what customers still owe, and payments missing details. */
+/** Owner home top: what customers still owe, this month in and out, what needs doing, quick actions. */
 export function BooksCard() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const { data } = useApi<BooksSummary>('/books/summary');
+  const received = (data?.sites ?? []).reduce((a, s) => a + s.received_paise, 0);
+  const toCollect = data?.to_collect_paise ?? 0;
+  const collected = received + toCollect > 0 ? received / (received + toCollect) : 0;
 
   return (
-    <HeroCard>
-      <Text style={{ color: soft, fontSize: font.body }}>
-        {greeting(t)}, {user?.full_name?.split(' ')[0]}
-      </Text>
-
-      <Text style={{ color: soft, fontSize: font.small, marginTop: space.s }}>{t('books.toCollect')}</Text>
-      <Text style={{ color: colors.brandText, fontSize: font.big + 2, fontWeight: '800' }} numberOfLines={1}>
-        {formatINR(data?.to_collect_paise ?? 0)}
-      </Text>
-
-      <View style={{ flexDirection: 'row', gap: space.m, marginTop: space.xs }}>
-        <Figure label={t('books.receivedMonth')} paise={data?.received_month_paise ?? 0} icon="arrow-down-circle" color="#9BE0B8" />
-        <Figure label={t('books.spentMonth')} paise={data?.spent_month_paise ?? 0} icon="arrow-up-circle" color={colors.accent} />
+    <View style={{ gap: space.l }}>
+      <View style={{ gap: 2 }}>
+        <Text style={{ color: colors.muted, fontSize: font.body }}>
+          {greeting(t)}, {user?.full_name?.split(' ')[0]}
+        </Text>
+        <BigNumber value={digits(toCollect)} unit="₹" unitBefore />
+        <Text style={{ fontSize: font.hero, fontWeight: '700' }}>
+          {t('home.stillTo')}{' '}
+          <Text style={{ fontSize: font.hero + 6, fontFamily: i18n.language === 'ta' ? undefined : serifItalic, fontWeight: i18n.language === 'ta' ? '700' : '400' }}>
+            {t('home.collect')}
+          </Text>
+        </Text>
       </View>
+
+      <Card>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Text style={{ color: colors.muted, fontSize: font.small }}>{t('home.collectedSoFar')}</Text>
+          <View style={{ backgroundColor: colors.ink, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 5 }}>
+            <Text style={{ color: colors.brandText, fontSize: 13, fontWeight: '600' }}>{Math.round(collected * 100)}%</Text>
+          </View>
+        </View>
+        <TickBar fraction={collected} />
+        <View style={{ flexDirection: 'row', marginTop: space.xs }}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={{ fontSize: font.title, fontWeight: '700' }}>{formatINR(data?.received_month_paise ?? 0)}</Text>
+            <Text style={{ color: colors.muted, fontSize: 13 }}>{t('books.receivedMonth')}</Text>
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={{ fontSize: font.title, fontWeight: '700' }}>{formatINR(data?.spent_month_paise ?? 0)}</Text>
+            <Text style={{ color: colors.muted, fontSize: 13 }}>{t('books.spentMonth')}</Text>
+          </View>
+        </View>
+      </Card>
 
       {data && data.untagged_count > 0 && (
         <Pressable
           onPress={() => router.push('/owner/untagged')}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: space.s, backgroundColor: colors.accent, borderRadius: radius.control, padding: space.s + 2, marginTop: space.xs }}
+          style={({ pressed }) => [
+            { flexDirection: 'row', alignItems: 'center', gap: space.s, backgroundColor: colors.ink, borderRadius: radius.pill, paddingVertical: 14, paddingHorizontal: 18 },
+            pressed && { opacity: 0.85 },
+          ]}
         >
-          <Ionicons name="receipt" size={22} color={colors.text} />
-          <Text style={{ flex: 1, color: colors.text, fontWeight: '700', fontSize: font.body }}>{t('books.fixUntagged', { n: data.untagged_count })}</Text>
-          <Ionicons name="chevron-forward" size={20} color={colors.text} />
+          <Ionicons name="receipt-outline" size={20} color={colors.brandText} />
+          <Text style={{ flex: 1, color: colors.brandText, fontWeight: '600', fontSize: font.body }}>{t('books.fixUntagged', { n: data.untagged_count })}</Text>
+          <Ionicons name="arrow-forward" size={20} color={colors.brandText} />
         </Pressable>
       )}
 
-      <View style={{ flexDirection: 'row', marginTop: space.xs, borderTopWidth: 1, borderColor: 'rgba(255,255,255,0.15)', paddingTop: space.s }}>
-        <Shortcut icon="arrow-down-circle" label={t('books.moneyIn')} onPress={() => router.push('/owner/payment')} />
-        <Shortcut icon="arrow-up-circle" label={t('books.paySomeone')} onPress={() => router.push('/owner/pay-out')} />
-        <Shortcut icon="stats-chart" label={t('books.ledger')} onPress={() => router.push('/owner/books')} />
-        <Shortcut icon="download" label={t('books.downloadsShort')} onPress={() => router.push('/owner/downloads')} />
+      <View style={{ flexDirection: 'row', gap: space.s }}>
+        <Action icon="arrow-down" label={t('books.moneyIn')} onPress={() => router.push('/owner/payment')} />
+        <Action icon="arrow-up" label={t('books.paySomeone')} onPress={() => router.push('/owner/pay-out')} />
+        <Action icon="stats-chart-outline" label={t('books.ledger')} onPress={() => router.push('/owner/books')} />
+        <Action icon="business-outline" label={t('home.bank')} onPress={() => router.push('/owner/bank')} />
       </View>
-    </HeroCard>
+    </View>
   );
 }
