@@ -25,10 +25,20 @@ export function TradeBoard({ projectId, editable = false }: { projectId: string;
   const { t } = useTranslation();
   const board = useApi<Row[]>(`/projects/${projectId}/trades`);
   const [rows, setRows] = useState<Row[] | null>(null);
+  const [failed, setFailed] = useState(false);
   const data = rows ?? board.data ?? [];
 
+  // Show the tap at once; save in the background and undo it only if saving fails.
   async function set(trade: Trade, state: State) {
-    setRows(await api<Row[]>(`/projects/${projectId}/trades/${trade}`, { method: 'PUT', body: { state } }));
+    const before = data;
+    setFailed(false);
+    setRows(data.map((r) => (r.trade === trade ? { ...r, state, changed_at: new Date().toISOString() } : r)));
+    try {
+      setRows(await api<Row[]>(`/projects/${projectId}/trades/${trade}`, { method: 'PUT', body: { state } }));
+    } catch {
+      setRows(before);
+      setFailed(true);
+    }
   }
 
   return (
@@ -50,6 +60,7 @@ export function TradeBoard({ projectId, editable = false }: { projectId: string;
           </View>
         );
       })}
+      {failed && <Muted>{t('work.notSaved')}</Muted>}
     </Card>
   );
 }

@@ -43,6 +43,8 @@ export interface Project {
   target_end_date: string | null;
   milestones_total: number;
   milestones_done: number;
+  archived_at?: string | null;
+  has_money?: boolean;
 }
 
 export interface ProjectSite {
@@ -211,6 +213,7 @@ export interface Expense {
   mode: OutMode;
   bank_txn_id: string | null;
   reason: string | null;
+  bill_file_id: string | null;
   bill_url: string | null;
   paid_on: string;
   spent_from_advance_of: string | null;

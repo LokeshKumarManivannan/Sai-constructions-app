@@ -173,7 +173,7 @@
     "receiptNo": "Receipt no.",
     "print": "Print",
     "loggedBy": "Entered by",
-    "correct": "Enter correct amount",
+    "correct": "Edit",
     "correcting": "Correcting a wrong entry",
     "cashLimitTitle": "Cash limit warning",
     "cashLimitBody": "Cash received for this project would become {{total}}. Receiving ₹2,00,000 or more in cash for one contract can attract a penalty equal to the amount (Income Tax Act s.269ST). Please check with your CA.",
@@ -308,7 +308,10 @@
     "contract": "Contract + extras",
     "moneyIn": "Money received",
     "pickProjectIn": "Which project is this money for?",
-    "downloadsShort": "Downloads"
+    "downloadsShort": "Downloads",
+    "edit": "Edit",
+    "editPayment": "Edit payment",
+    "editNote": "Change what is wrong and save. The old entry is kept in the history, marked as replaced."
   },
   "ptype": {
     "labour": "Labour",
@@ -526,6 +529,26 @@
     "not_started": "Not started",
     "ongoing": "Going on",
     "done": "Done",
-    "since": "Since {{date}}"
+    "since": "Since {{date}}",
+    "notSaved": "Could not save. Check the internet and tap again."
+  },
+  "remove": {
+    "deleteTitle": "Delete this project",
+    "deleteNote": "No money has been recorded for this project, so it can be deleted completely.",
+    "delete": "Delete project",
+    "deleteSure": "Delete {{name}} with its stages, invites and photos? This cannot be undone.",
+    "deleteYes": "Yes, delete it",
+    "archiveTitle": "Archive this project",
+    "archiveNote": "Money has been recorded for this project, so it is kept for the books and income-tax downloads. Archiving hides it from your project list; the customer can still see it.",
+    "archive": "Archive project",
+    "archiveSure": "Archive {{name}}? You can restore it any time from Archived projects.",
+    "archiveYes": "Yes, archive it",
+    "archivedTitle": "This project is archived",
+    "archivedNote": "It is hidden from your project list. Its money is still in the books and downloads.",
+    "restore": "Restore to project list",
+    "showArchived": "Show archived projects",
+    "backToProjects": "Back to current projects",
+    "archivedList": "Archived projects",
+    "noArchived": "No archived projects."
   }
 }

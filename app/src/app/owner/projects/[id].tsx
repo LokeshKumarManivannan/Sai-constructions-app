@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
+import { RemoveProjectCard } from '@/features/project/RemoveProjectCard';
+
 import { ProjectExpenses } from '@/features/books/ProjectExpenses';
 import { DocumentList } from '@/features/documents/DocumentList';
 import { HandoverSection } from '@/features/documents/HandoverSection';
@@ -48,6 +50,7 @@ export default function OwnerProject() {
         <>
           <OverviewSection project={project} onChanged={reload} />
           <InviteSection projectId={project.id} />
+          <RemoveProjectCard project={project} onChanged={reload} />
         </>
       )}
       {tab === 'money' && <PaymentsSection projectId={project.id} />}

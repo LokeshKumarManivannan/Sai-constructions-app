@@ -204,11 +204,16 @@ def auto_match(db: Session, t: BankTxn) -> bool:
 
 def refresh_links(db: Session) -> None:
     """If an entry a bank line was explained with is later voided, follow it to its correction
-    (same amount) or put the bank line back on the "to explain" list, so it can't silently drop out."""
-    for t in db.scalars(select(BankTxn).where(BankTxn.status == BankTxnStatus.done)):
-        entry = db.get(Expense, t.expense_id) if t.expense_id else db.get(CustomerPayment, t.payment_id) if t.payment_id else None
-        if entry is None or entry.status.value != "void":
-            continue
+    (same amount) or put the bank line back on the "to explain" list, so it can't silently drop out.
+    Only lines whose entry is void are loaded (this runs on every bank and notification request)."""
+    stale = list(db.execute(
+        select(BankTxn, Expense).join(Expense, BankTxn.expense_id == Expense.id)
+        .where(BankTxn.status == BankTxnStatus.done, Expense.status == ExpenseStatus.void)
+    ).all()) + list(db.execute(
+        select(BankTxn, CustomerPayment).join(CustomerPayment, BankTxn.payment_id == CustomerPayment.id)
+        .where(BankTxn.status == BankTxnStatus.done, CustomerPayment.status == PaymentStatus.void)
+    ).all())
+    for t, entry in stale:
         model = type(entry)
         fix = db.scalar(select(model).where(model.corrects_id == entry.id, model.status != entry.status))
         if fix is not None and fix.amount_paise == t.amount_paise:
