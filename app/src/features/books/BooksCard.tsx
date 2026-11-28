@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useAuth } from '@/auth/AuthContext';
 import { useApi } from '@/lib/useApi';
-import type { BooksSummary } from '@/lib/types';
+import type { BooksSummary, MoneyRequest } from '@/lib/types';
 import { Text } from '@/ui/Text';
 import { colors, font, lift, radius, space } from '@/ui/theme';
 
@@ -34,12 +34,28 @@ export function BooksCard() {
   const { t } = useTranslation();
   const { user } = useAuth();
   const { data } = useApi<BooksSummary>('/books/summary');
+  const reqs = useApi<MoneyRequest[]>('/money-requests');
+  const waiting = reqs.data?.length ?? 0;
 
   return (
     <View style={{ gap: space.l }}>
       <Text style={{ color: colors.muted, fontSize: font.body + 2 }}>
         {greeting(t)}, <Text style={{ fontSize: font.body + 2, fontWeight: '600' }}>{user?.full_name?.split(' ')[0]}</Text>
       </Text>
+
+      {waiting > 0 && (
+        <Pressable
+          onPress={() => router.push('/owner/money-requests')}
+          style={({ pressed }) => [
+            { flexDirection: 'row', alignItems: 'center', gap: space.s, backgroundColor: colors.brand, borderRadius: radius.pill, paddingVertical: 14, paddingHorizontal: 18 },
+            pressed && { opacity: 0.85 },
+          ]}
+        >
+          <Ionicons name="hand-left" size={20} color={colors.brandText} />
+          <Text style={{ flex: 1, color: colors.brandText, fontWeight: '600', fontSize: font.body }}>{t('mreq.waitingPill', { n: waiting })}</Text>
+          <Ionicons name="arrow-forward" size={20} color={colors.brandText} />
+        </Pressable>
+      )}
 
       {data && data.untagged_count > 0 && (
         <Pressable

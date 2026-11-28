@@ -14,6 +14,7 @@ export default function SupervisorLayout() {
         <Stack.Screen name="update" options={{ title: t('progress.add') }} />
         <Stack.Screen name="money" options={{ title: t('mymoney.title') }} />
         <Stack.Screen name="spend" options={{ title: t('mymoney.recordSpend') }} />
+        <Stack.Screen name="ask" options={{ title: t('mreq.ask') }} />
       </Stack>
     </RoleGate>
   );

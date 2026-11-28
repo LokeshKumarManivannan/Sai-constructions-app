@@ -365,3 +365,22 @@ export interface BankImport {
   last_date: string | null;
   verified: boolean;
 }
+
+export type MoneyRequestStatus = 'pending' | 'given' | 'declined' | 'cancelled';
+
+export interface MoneyRequest {
+  id: string;
+  supervisor_id: string;
+  supervisor_name: string;
+  supervisor_phone: string;
+  project_id: string;
+  project_name: string;
+  amount_paise: number;
+  given_paise: number | null;
+  reason: string;
+  status: MoneyRequestStatus;
+  decline_note: string | null;
+  decided_at: string | null;
+  expense_id: string | null;
+  created_at: string;
+}

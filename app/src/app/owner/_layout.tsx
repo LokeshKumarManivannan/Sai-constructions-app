@@ -44,6 +44,7 @@ export default function OwnerLayout() {
         <Stack.Screen name="payees" options={{ title: t('books.payees') }} />
         <Stack.Screen name="document" options={{ title: t('docs.upload') }} />
         <Stack.Screen name="supervisors" options={{ title: t('owner.supervisors') }} />
+        <Stack.Screen name="money-requests" options={{ title: t('mreq.title') }} />
       </Stack>
     </RoleGate>
   );

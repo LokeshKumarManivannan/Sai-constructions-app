@@ -22,8 +22,11 @@ from app.models import (
     Document,
     Milestone,
     MilestoneStatus,
+    MoneyRequest,
+    MoneyRequestStatus,
     PaymentStatus,
     ProgressUpdate,
+    Project,
     Role,
     TradeState,
     TradeStatus,
@@ -42,7 +45,7 @@ class NotificationOut(BaseModel):
     id: str
     # customer: payment_due | extra_work | check_payment | payment_confirmed | photos | document | trade_ongoing | trade_done
     # owner: confirm_payment | disputed | overdue | untagged | extra_decided | photos | supervisor_spent
-    #        | bank_to_explain | bank_statement_due | bank_gap
+    #        | bank_to_explain | bank_statement_due | bank_gap | money_request
     kind: str
     action: bool
     project_id: str | None = None
@@ -152,6 +155,11 @@ def _owner(db: Session, user: User, since: datetime) -> list[NotificationOut]:
                                                   Expense.spent_from_advance_of.is_not(None), Expense.created_at >= since)):
             out.append(NotificationOut(id=f"sp-{e.id}", kind="supervisor_spent", action=False, at=e.created_at,
                                        amount_paise=e.amount_paise, name=e.reason, by=who(e.created_by), **base(e.project_id)))
+
+    for r in db.scalars(select(MoneyRequest).where(MoneyRequest.status == MoneyRequestStatus.pending)):
+        out.append(NotificationOut(id=f"mr-{r.id}", kind="money_request", action=True, at=r.created_at, amount_paise=r.amount_paise,
+                                   name=r.reason, by=who(r.supervisor_id), project_id=str(r.project_id),
+                                   project_name=db.get(Project, r.project_id).name))
 
     active = list(db.scalars(select(Expense).where(Expense.status == ExpenseStatus.active)))
     missing = [e for e in active if not books.is_tagged(e)]

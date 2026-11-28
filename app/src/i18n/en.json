@@ -463,7 +463,8 @@
     "bank_statement_due": "Upload last month's ICICI bank statement.",
     "bank_gap": "Bank statement missing between {{from}} and {{date}}: some transactions are not in the app yet.",
     "trade_ongoing": "{{name}} work has started.",
-    "trade_done": "{{name}} work is finished."
+    "trade_done": "{{name}} work is finished.",
+    "money_request": "{{by}} asked for {{amount}}: {{name}}"
   },
   "stage": {
     "title": "Where we are",
@@ -610,5 +611,33 @@
     "addAndInvite": "Add and send invite",
     "sendInvite": "Send login link again",
     "inviteSms": "Sai Constructions: {{name}}, you are added as a supervisor. Open this link and log in with this mobile number: {{link}}"
+  },
+  "mreq": {
+    "title": "Money requests",
+    "ask": "Ask for money",
+    "forWhat": "For what?",
+    "forWhatHint": "e.g. Cement bags, mason wages",
+    "askNote": "The owner gets a notification. When he gives the money, it shows below in Payments from Sai Constructions for you to confirm.",
+    "send": "Send request",
+    "mine": "My requests",
+    "withdraw": "Withdraw request",
+    "gaveLess": "Owner gave {{amount}}",
+    "confirmBelow": "Confirm it in Payments from Sai Constructions.",
+    "ownerSaid": "Owner said",
+    "s_pending": "Waiting",
+    "s_given": "Given",
+    "s_declined": "Declined",
+    "s_cancelled": "Withdrawn",
+    "give": "Give money",
+    "giveTitle": "How are you giving it?",
+    "markGiven": "Mark as given",
+    "decline": "Decline",
+    "declineWhy": "Reason (optional)",
+    "declineYes": "Yes, decline",
+    "none": "No money requests waiting.",
+    "noneAtAll": "No money requests yet.",
+    "showAll": "Show all requests",
+    "showWaiting": "Show only waiting",
+    "waitingPill": "Money requests ({{n}})"
   }
 }
