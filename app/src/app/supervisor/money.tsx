@@ -7,7 +7,8 @@ import { api } from '@/lib/api';
 import { showDate } from '@/lib/dates';
 import { formatINR } from '@/lib/money';
 import { useApi } from '@/lib/useApi';
-import type { Expense, MyMoney } from '@/lib/types';
+import { MyRequests } from '@/features/moneyRequests/MyRequests';
+import type { Expense, MoneyRequest, MyMoney } from '@/lib/types';
 import { BigButton, Card, IconLabel, Loading, Muted, Screen, SpeakButton, StatusChip, Title } from '@/ui/components';
 import { colors, font } from '@/ui/theme';
 
@@ -41,6 +42,7 @@ function ReceivedRow({ e, onChanged }: { e: Expense; onChanged: () => void }) {
 export default function MyMoneyScreen() {
   const { t } = useTranslation();
   const { data, reload } = useApi<MyMoney>('/me/money');
+  const reqs = useApi<MoneyRequest[]>('/me/money-requests');
   if (!data) return <Loading />;
   const a = data.advance;
   return (
@@ -53,7 +55,9 @@ export default function MyMoneyScreen() {
         <Muted>{`${t('mymoney.given')} ${formatINR(a.given_paise)} · ${t('mymoney.spent')} ${formatINR(a.spent_paise)}`}</Muted>
         <SpeakButton text={`${t('mymoney.holding')} ${formatINR(a.holding_paise)}`} />
       </Card>
-      <BigButton label={t('mymoney.recordSpend')} icon="add-circle" onPress={() => router.push('/supervisor/spend')} />
+      <BigButton label={t('mreq.ask')} icon="hand-left" onPress={() => router.push('/supervisor/ask')} />
+      <BigButton label={t('mymoney.recordSpend')} icon="add-circle" variant="secondary" onPress={() => router.push('/supervisor/spend')} />
+      <MyRequests items={reqs.data ?? []} onChanged={reqs.reload} />
       <Title>{t('mymoney.received')}</Title>
       {data.received.length === 0 && <Muted>{t('books.noEntries')}</Muted>}
       {data.received.map((e) => (

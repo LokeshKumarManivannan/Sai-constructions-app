@@ -13,7 +13,7 @@ import { colors, font, radius, space } from '@/ui/theme';
 
 type Icon = React.ComponentProps<typeof Ionicons>['name'];
 type Viewer = 'customer' | 'owner';
-type Tab = 'money' | 'extra' | 'progress' | 'documents' | 'expenses' | 'bank';
+type Tab = 'money' | 'extra' | 'progress' | 'documents' | 'expenses' | 'bank' | 'requests';
 const LOOK: Record<Notification['kind'], { icon: Icon; color: string; tab: Tab }> = {
   payment_due: { icon: 'cash', color: colors.warn, tab: 'money' },
   extra_work: { icon: 'construct', color: colors.warn, tab: 'money' },
@@ -32,6 +32,7 @@ const LOOK: Record<Notification['kind'], { icon: Icon; color: string; tab: Tab }
   bank_to_explain: { icon: 'business', color: colors.warn, tab: 'bank' },
   bank_statement_due: { icon: 'cloud-upload', color: colors.warn, tab: 'bank' },
   bank_gap: { icon: 'alert-circle', color: colors.bad, tab: 'bank' },
+  money_request: { icon: 'hand-left', color: colors.warn, tab: 'requests' },
 };
 
 function target(viewer: Viewer, n: Notification): Href {
@@ -39,6 +40,7 @@ function target(viewer: Viewer, n: Notification): Href {
   if (viewer === 'customer') return tab === 'progress' || tab === 'documents' ? (`/customer/${tab}` as Href) : '/customer';
   if (n.kind === 'untagged') return '/owner/untagged';
   if (tab === 'bank') return '/owner/bank';
+  if (tab === 'requests') return '/owner/money-requests';
   return { pathname: '/owner/projects/[id]', params: { id: n.project_id!, tab } };
 }
 
