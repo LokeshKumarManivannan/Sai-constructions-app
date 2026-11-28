@@ -11,7 +11,7 @@ export const WORK_ROLES: WorkRole[] = ['mason', 'electrician', 'plumber', 'carpe
 const ID_TYPES: IdType[] = ['aadhaar', 'pan', 'licence', 'other'];
 
 /** Add a supervisor (no `existing`) or edit one. Only changed fields are sent on edit. */
-export function SupervisorForm({ existing, onDone, onCancel }: { existing?: Supervisor; onDone: () => void; onCancel?: () => void }) {
+export function SupervisorForm({ existing, onDone, onCancel }: { existing?: Supervisor; onDone: (saved: Supervisor) => void; onCancel?: () => void }) {
   const { t } = useTranslation();
   const [name, setName] = useState(existing?.full_name ?? '');
   const [phone, setPhone] = useState(existing?.phone ?? '');
@@ -26,9 +26,10 @@ export function SupervisorForm({ existing, onDone, onCancel }: { existing?: Supe
     setError(null);
     const body = { full_name: name.trim(), phone, work_role: role ?? 'other', id_type: idNumber.trim() ? idType : null, id_number: idNumber };
     try {
-      if (existing) await api(`/supervisors/${existing.id}`, { method: 'PATCH', body });
-      else await api('/supervisors', { method: 'POST', body });
-      onDone();
+      const saved = existing
+        ? await api<Supervisor>(`/supervisors/${existing.id}`, { method: 'PATCH', body })
+        : await api<Supervisor>('/supervisors', { method: 'POST', body });
+      onDone(saved);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -56,8 +57,8 @@ export function SupervisorForm({ existing, onDone, onCancel }: { existing?: Supe
       )}
       <ErrorText>{error}</ErrorText>
       <BigButton
-        label={existing ? t('common.save') : t('common.add')}
-        icon={existing ? 'checkmark' : 'person-add'}
+        label={existing ? t('common.save') : t('sup.addAndInvite')}
+        icon={existing ? 'checkmark' : 'chatbox-ellipses'}
         onPress={save}
         busy={busy}
         disabled={!name.trim() || !phone || (!!idType && !idNumber.trim() && !existing)}

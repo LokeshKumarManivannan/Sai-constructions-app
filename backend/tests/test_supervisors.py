@@ -13,7 +13,7 @@ def test_create_with_role_and_id(client, owner):
     assert r.status_code == 201, r.text
     assert r.json().items() >= {"work_role": "mason", "id_type": "aadhaar", "id_number": "123456789012"}.items()
     [s] = client.get("/supervisors", headers=owner).json()
-    assert s["work_role"] == "mason"
+    assert s["work_role"] == "mason" and s["login_link"].endswith("/login")
 
 
 def test_bad_ids_rejected(client, owner):

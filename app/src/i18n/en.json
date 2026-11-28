@@ -606,6 +606,9 @@
       "pan": "PAN",
       "licence": "Driving licence",
       "other": "Other ID"
-    }
+    },
+    "addAndInvite": "Add and send invite",
+    "sendInvite": "Send login link again",
+    "inviteSms": "Sai Constructions: {{name}}, you are added as a supervisor. Open this link and log in with this mobile number: {{link}}"
   }
 }

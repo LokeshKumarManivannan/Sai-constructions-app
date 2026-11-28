@@ -23,6 +23,7 @@ export interface Supervisor extends User {
   work_role: WorkRole;
   id_type: IdType | null;
   id_number: string | null;
+  login_link: string;
 }
 
 export interface Customer {

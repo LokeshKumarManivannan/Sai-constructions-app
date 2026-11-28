@@ -54,3 +54,4 @@ class SupervisorOut(UserOut):
     work_role: WorkRole = "other"
     id_type: IdType | None = None
     id_number: str | None = None
+    login_link: str = ""  # sent to the supervisor in the invite text

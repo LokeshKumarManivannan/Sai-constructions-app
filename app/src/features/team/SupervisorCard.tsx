@@ -8,6 +8,7 @@ import type { Supervisor } from '@/lib/types';
 import { BigButton, Card, ErrorText, IconLabel, Muted, StatusChip, Title } from '@/ui/components';
 import { space } from '@/ui/theme';
 
+import { textSupervisorInvite } from './inviteSupervisor';
 import { SupervisorForm } from './SupervisorForm';
 
 /** Only the last 4 characters of an ID are shown on the list; the full number is in Edit. */
@@ -18,6 +19,7 @@ export function SupervisorCard({ s, onChanged }: { s: Supervisor; onChanged: () 
   const [mode, setMode] = useState<'view' | 'edit' | 'remove'>('view');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState<'sms' | 'copied' | null>(null);
 
   async function remove() {
     setBusy(true);
@@ -67,6 +69,10 @@ export function SupervisorCard({ s, onChanged }: { s: Supervisor; onChanged: () 
           </View>
         </View>
       )}
+      {mode === 'view' && (
+        <BigButton label={t('sup.sendInvite')} icon="chatbox-ellipses" variant="secondary" onPress={async () => setSent(await textSupervisorInvite(s, t))} />
+      )}
+      {sent && <Muted>{sent === 'sms' ? t('owner.smsOpened') : t('owner.smsCopied')}</Muted>}
       <ErrorText>{error}</ErrorText>
     </Card>
   );

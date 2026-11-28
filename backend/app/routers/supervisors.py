@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.deps import require_owner
 from app.auth.phone import InvalidPhone, normalize_phone
+from app.config import settings
 from app.db import get_db
 from app.models import Role, SupervisorAssignment, SupervisorProfile, User
 from app.schemas.team import SupervisorIn, SupervisorOut, SupervisorUpdate, clean_id
@@ -29,6 +30,7 @@ def _phone(raw: str) -> str:
 
 def _out(u: User, prof: SupervisorProfile | None) -> SupervisorOut:
     extra = {"work_role": prof.work_role, "id_type": prof.id_type, "id_number": prof.id_number} if prof else {}
+    extra["login_link"] = f"{settings.app_base_url.rstrip('/')}/login"
     return SupervisorOut.model_validate(u).model_copy(update=extra)
 
 
