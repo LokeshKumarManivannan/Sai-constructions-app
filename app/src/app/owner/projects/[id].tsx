@@ -37,7 +37,10 @@ export default function OwnerProject() {
     <Screen>
       <Stack.Screen options={{ title: section ? t(`project.s_${section}`) : project.name }} />
       {section === null ? (
-        <ProjectHome project={project} onOpen={setSection} />
+        <>
+          <ProjectHome project={project} onOpen={setSection} />
+          <RemoveProjectCard project={project} onChanged={reload} />
+        </>
       ) : (
         <Pressable
           accessibilityRole="button"
@@ -57,7 +60,6 @@ export default function OwnerProject() {
         <>
           <OverviewSection project={project} onChanged={reload} />
           <InviteSection projectId={project.id} />
-          <RemoveProjectCard project={project} onChanged={reload} />
         </>
       )}
       {section === 'money' && <PaymentsSection projectId={project.id} />}
