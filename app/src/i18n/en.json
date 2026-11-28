@@ -582,5 +582,30 @@
     "s_details": "Details",
     "d_details": "Status, site code, invite",
     "receivedOfTotal": "Received of {{total}}"
+  },
+  "sup": {
+    "workRole": "Work",
+    "idProof": "ID proof (optional)",
+    "idNumber": "ID number",
+    "edit": "Edit",
+    "removeSure": "Remove {{name}}? They can no longer log in and are taken off all sites. Money they handled stays in the books. You can add the same number again later.",
+    "removeYes": "Yes, remove",
+    "none": "No supervisors yet.",
+    "role": {
+      "mason": "Mason",
+      "electrician": "Electrician",
+      "plumber": "Plumber",
+      "carpenter": "Carpenter",
+      "painter": "Painter",
+      "architect": "Architect",
+      "engineer": "Engineer",
+      "other": "Other"
+    },
+    "id": {
+      "aadhaar": "Aadhaar",
+      "pan": "PAN",
+      "licence": "Driving licence",
+      "other": "Other ID"
+    }
   }
 }

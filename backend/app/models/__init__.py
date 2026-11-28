@@ -54,3 +54,4 @@ __all__ = [
     "User",
     "Visibility",
 ]
+from app.models.team import SupervisorProfile

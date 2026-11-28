@@ -16,6 +16,15 @@ export interface User {
   language: Language;
 }
 
+export type WorkRole = 'mason' | 'electrician' | 'plumber' | 'carpenter' | 'painter' | 'architect' | 'engineer' | 'other';
+export type IdType = 'aadhaar' | 'pan' | 'licence' | 'other';
+
+export interface Supervisor extends User {
+  work_role: WorkRole;
+  id_type: IdType | null;
+  id_number: string | null;
+}
+
 export interface Customer {
   id: string;
   name: string;
