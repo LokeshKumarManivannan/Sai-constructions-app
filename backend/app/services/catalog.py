@@ -10,7 +10,8 @@ from sqlalchemy.orm import Session
 
 from app.models import CatalogItem, CatalogOption, CatalogVariant, QuoteTier
 from app.schemas.quotes import CatalogOut, ExtraLine, ItemIn, ItemOut, OptionIn, OptionOut, TierOut, VariantIn, VariantOut
-from app.services.catalog_seed import CATALOG, NOT_INCLUDED, TIERS
+from app.config import settings
+from app.services.catalog_seed import CATALOG, NOT_INCLUDED, TIERS, art
 from app.services.files import signed_url
 
 PERS = {"sqft": "per sq.ft built-up", "bathroom": "per bathroom", "bedroom": "per bedroom", "kitchen": "per kitchen",
@@ -26,7 +27,12 @@ class ImportError_(ValueError):
 
 
 def photo_url(file_id, link) -> str | None:
-    return signed_url(file_id) if file_id else link
+    """Uploaded photo, else the photo link. A link starting with / is one of the app's own drawings."""
+    if file_id:
+        return signed_url(file_id)
+    if link and link.startswith("/"):
+        return f"{settings.app_base_url.rstrip('/')}{link}"
+    return link
 
 
 # ---------- seed ----------
@@ -40,7 +46,7 @@ def ensure_seeded(db: Session) -> None:
         for si, it in enumerate(rows):
             items.append(ItemIn(group=grp, name=it["name"], per=it["per"], addon=it["addon"], note=it["note"],
                                 standard={str(k): v for k, v in it["standard"].items()},
-                                options=[OptionIn(name=on, variants=[VariantIn(tier=i + 1, brand=x["brand"], model=x["model"], spec=x["spec"], price_paise=x["price"] * 100)
+                                options=[OptionIn(name=on, variants=[VariantIn(tier=i + 1, brand=x["brand"], model=x["model"], spec=x["spec"], price_paise=x["price"] * 100, photo_link=art(it["name"], on))
                                                                      for i, x in enumerate(vs)]) for on, vs in it["options"].items()]))
     replace_items(db, items)
     db.flush()

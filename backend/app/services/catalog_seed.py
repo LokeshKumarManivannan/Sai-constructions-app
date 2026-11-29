@@ -120,6 +120,39 @@ CATALOG = [
     ]),
 ]
 
+# Placeholder drawings (tools/catalog_art.py -> app/public/catalog/<key>.png), per item or per item + option.
+ART = {
+    "Cement": "cement", "Steel (TMT bars)": "steel", ("Walls", "Bricks"): "bricks", ("Walls", "AAC blocks"): "blocks",
+    "Concrete": "concrete", "Waterproofing": "waterproofing",
+    "Wires": "wires", "Switches and sockets": "switch", "Points included": "points", "Distribution board and MCBs": "mcb",
+    "Light fittings and fans": "light",
+    ("Western closet", "Floor mounted"): "wc_floor", ("Western closet", "Wall hung, concealed cistern"): "wc_wall",
+    ("Wash basin", "Wall mounted"): "basin_wall", ("Wash basin", "Counter top"): "basin_counter",
+    ("Shower and mixer", "Exposed mixer"): "shower", ("Shower and mixer", "Concealed diverter"): "shower_concealed",
+    "Health faucet and angle valves": "faucet", "Bathroom tiles": "bath_tiles", "Mirror and accessories": "mirror",
+    ("Counter top", "Granite"): "granite", ("Counter top", "Marble"): "marble", ("Counter top", "Quartz"): "quartz",
+    ("Kitchen sink", "Stainless steel"): "sink_ss", ("Kitchen sink", "Quartz sink"): "sink_quartz",
+    "Sink tap": "tap", "Wall tiles above platform": "backsplash",
+    "Main door": "main_door", "Main door lock and fittings": "lock",
+    ("Bedroom doors", "Flush door"): "flush_door", ("Bedroom doors", "Wood panel door"): "panel_door",
+    "Bathroom doors": "bath_door", ("Windows", "UPVC"): "window_upvc", ("Windows", "Wood"): "window_wood", "Window grills": "grill",
+    ("Floor tiles (rooms and hall)", "Vitrified tiles"): "tiles_floor", ("Floor tiles (rooms and hall)", "Granite"): "granite_floor",
+    ("Floor tiles (rooms and hall)", "Marble"): "marble_floor",
+    "Staircase steps": "stairs", "Staircase railing": "railing", "Terrace finish": "terrace",
+    "Inside walls": "paint_in", "Outside walls": "paint_out", "Doors and windows polish": "polish",
+    "Pipes": "pipes", ("Overhead tank", "PVC tank"): "tank_pvc", ("Overhead tank", "RCC tank"): "tank_rcc",
+    "Sump": "sump", "Borewell": "borewell", "Septic tank and drainage": "septic", "Rainwater harvesting": "rwh",
+    "Compound wall": "compound", "Main gate": "gate", "Paver blocks (parking)": "pavers", "EB panel and 3 phase wiring": "eb_panel",
+    "UPS / inverter wiring": "ups", "CCTV pipe and wiring": "cctv", "Solar water heater": "solar", "Pest control (anti-termite)": "pest",
+    "Elevation work": "elevation",
+}
+
+
+def art(item: str, option: str) -> str | None:
+    key = ART.get((item, option)) or ART.get(item)
+    return f"/catalog/{key}.png" if key else None
+
+
 TIERS = [
     {"level": 1, "name": "Tier 1 · Standard", "rate": 1950, "note": "Good brands, value for money"},
     {"level": 2, "name": "Tier 2 · Premium", "rate": 2300, "note": "Better brands and finishes"},

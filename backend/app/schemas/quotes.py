@@ -14,6 +14,8 @@ def _url(v: str | None) -> str | None:
     v = (v or "").strip()
     if not v:
         return None
+    if v.startswith("/catalog/") and " " not in v:
+        return v  # the app's own drawing
     if not v.startswith(("http://", "https://")):
         v = "https://" + v
     HttpUrl(v)
