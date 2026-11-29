@@ -57,3 +57,4 @@ __all__ = [
 from app.models.team import SupervisorProfile
 from app.models.money_requests import MoneyRequest, MoneyRequestStatus
 from app.models.quotes import CatalogItem, CatalogOption, CatalogVariant, Quote, QuoteStatus, QuoteTier
+from app.models.agreements import Agreement, AgreementStatus

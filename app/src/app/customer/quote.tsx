@@ -8,7 +8,8 @@ import { QuoteView } from '@/features/quotes/QuoteView';
 import { api } from '@/lib/api';
 import { formatINR } from '@/lib/money';
 import { useApi } from '@/lib/useApi';
-import type { Pick, Quote, QuoteData } from '@/lib/types';
+import { openUrl } from '@/lib/share';
+import type { Agreement, Pick, Quote, QuoteData } from '@/lib/types';
 import { BigButton, Card, Empty, ErrorText, Field, Loading, Muted, Screen, Title } from '@/ui/components';
 import { Text } from '@/ui/Text';
 import { font } from '@/ui/theme';
@@ -18,6 +19,8 @@ export default function CustomerQuote() {
   const { t } = useTranslation();
   const { project } = useMyProject();
   const quotes = useApi<Quote[]>(project ? `/projects/${project.id}/quotes` : null);
+  const agreements = useApi<Agreement[]>(project ? `/projects/${project.id}/agreements` : null);
+  const agreement = agreements.data?.[0];
   const [mode, setMode] = useState<'view' | 'customise' | 'accept' | 'changes'>('view');
   const [mine, setMine] = useState<QuoteData | null>(null);
   const [note, setNote] = useState('');
@@ -102,7 +105,15 @@ export default function CustomerQuote() {
       {q.status === 'accepted' && (
         <Card>
           <Title>{t('quote.youAccepted')}</Title>
-          <Muted>{t('quote.nextSign')}</Muted>
+          {agreement ? (
+            <>
+              <Muted>{t('agr.customerReady', { n: agreement.number })}</Muted>
+              {agreement.pdf_url && <BigButton label={t('agr.read')} icon="document-text" onPress={() => openUrl(agreement.pdf_url!)} />}
+              <Muted>{t('agr.customerNext')}</Muted>
+            </>
+          ) : (
+            <Muted>{t('quote.nextSign')}</Muted>
+          )}
         </Card>
       )}
 

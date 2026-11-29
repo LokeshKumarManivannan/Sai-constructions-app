@@ -26,6 +26,8 @@ from app.models import (
     MoneyRequestStatus,
     PaymentStatus,
     ProgressUpdate,
+    Agreement,
+    AgreementStatus,
     Project,
     Quote,
     QuoteStatus,
@@ -45,7 +47,7 @@ NEWS_DAYS = 30
 
 class NotificationOut(BaseModel):
     id: str
-    # customer: quote_sent | payment_due | extra_work | check_payment | payment_confirmed | photos | document | trade_ongoing | trade_done
+    # customer: agreement_ready | quote_sent | payment_due | extra_work | check_payment | payment_confirmed | photos | document | trade_ongoing | trade_done
     # owner: confirm_payment | disputed | overdue | untagged | extra_decided | photos | supervisor_spent
     #        | bank_to_explain | bank_statement_due | bank_gap | money_request | quote_decided
     kind: str
@@ -84,6 +86,10 @@ def _customer(db: Session, user: User, since: datetime) -> list[NotificationOut]
             at = datetime.combine(m.due_date, time(), UTC) if m.due_date else m.created_at
             out.append(NotificationOut(id=f"due-{m.id}", kind="payment_due", action=True, at=at, amount_paise=m.amount_due_paise,
                                        name=m.name, due_date=m.due_date.isoformat() if m.due_date else None, **base(m.project_id)))
+
+        for a in db.scalars(select(Agreement).where(Agreement.project_id.in_(ids), Agreement.status == AgreementStatus.ready)):
+            out.append(NotificationOut(id=f"ag-{a.id}", kind="agreement_ready", action=True, at=a.ready_at or a.created_at,
+                                       name=a.number, **base(a.project_id)))
 
         for q in db.scalars(select(Quote).where(Quote.project_id.in_(ids), Quote.status == QuoteStatus.sent)):
             out.append(NotificationOut(id=f"qt-{q.id}", kind="quote_sent", action=True, at=q.sent_at or q.created_at,

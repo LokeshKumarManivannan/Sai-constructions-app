@@ -7,6 +7,8 @@ import { useApi } from '@/lib/useApi';
 import type { Catalog, Project, Quote } from '@/lib/types';
 import { BigButton, Card, ChipPicker, ErrorText, Loading, Muted, StatusChip, Title } from '@/ui/components';
 
+import { AgreementCard } from '@/features/agreements/AgreementCard';
+
 import { QuoteBuilder } from './QuoteBuilder';
 import { quoteTone, QuoteView } from './QuoteView';
 
@@ -72,18 +74,13 @@ export function QuoteSection({ project, onProjectChanged }: { project: Project; 
             </Card>
           )}
           {latest.status === 'accepted' && (
-            <Card>
-              <Title>{t('quote.acceptedTitle')}</Title>
-              <Muted>{t('quote.acceptedNote', { amount: formatINR(latest.total_paise) })}</Muted>
-              {project.status === 'quote' && (
-                <BigButton
-                  label={t('quote.markSigned')}
-                  icon="create"
-                  busy={busy}
-                  onPress={() => run(() => api(`/projects/${project.id}`, { method: 'PATCH', body: { status: 'contract_signed' } }))}
-                />
-              )}
-            </Card>
+            <>
+              <Card>
+                <Title>{t('quote.acceptedTitle')}</Title>
+                <Muted>{t('quote.acceptedNote', { amount: formatINR(latest.total_paise) })}</Muted>
+              </Card>
+              <AgreementCard project={project} onProjectChanged={onProjectChanged} />
+            </>
           )}
           {(latest.status === 'sent' || latest.status === 'changes_requested') && (
             <Card>

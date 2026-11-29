@@ -539,3 +539,37 @@ export interface Choice {
   tier: number;
   add: boolean;
 }
+
+// ---------- agreements ----------
+export interface Party {
+  name: string;
+  relation: string;
+  age: number | null;
+  address: string;
+}
+export interface AgreementDetails {
+  agreement_date: string;
+  place: string;
+  contractor: Party;
+  business_name: string;
+  owner: Party;
+  site_address: string;
+  survey_no: string;
+  terms: string[];
+  witnesses: { name: string; address: string }[];
+}
+export type AgreementStatus = 'draft' | 'ready' | 'signed' | 'void';
+export interface Agreement {
+  id: string;
+  project_id: string;
+  number: string;
+  status: AgreementStatus;
+  details: AgreementDetails;
+  fingerprint: string | null;
+  verify_code: string;
+  verify_url: string;
+  pdf_url: string | null;
+  ready_at: string | null;
+  signed_at: string | null;
+  created_at: string;
+}

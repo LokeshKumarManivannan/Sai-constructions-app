@@ -34,6 +34,7 @@ const LOOK: Record<Notification['kind'], { icon: Icon; color: string; tab: Tab }
   bank_gap: { icon: 'alert-circle', color: colors.bad, tab: 'bank' },
   money_request: { icon: 'hand-left', color: colors.warn, tab: 'requests' },
   quote_sent: { icon: 'document-text', color: colors.warn, tab: 'quote' },
+  agreement_ready: { icon: 'create', color: colors.warn, tab: 'quote' },
   quote_decided: { icon: 'document-text', color: colors.brand, tab: 'quote' },
 };
 
