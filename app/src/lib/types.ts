@@ -384,3 +384,192 @@ export interface MoneyRequest {
   expense_id: string | null;
   created_at: string;
 }
+
+// ---------- catalog and quotes ----------
+export type Per = 'sqft' | 'bathroom' | 'bedroom' | 'kitchen' | 'window' | 'floor' | 'fixed' | 'running_ft';
+export interface CatalogVariant {
+  tier: number;
+  brand: string;
+  model: string;
+  spec: string;
+  price_paise: number;
+  photo_file_id: string | null;
+  photo_link: string | null;
+  link: string | null;
+  photo_url?: string | null;
+}
+export interface CatalogOption {
+  name: string;
+  variants: CatalogVariant[];
+}
+export interface CatalogItem {
+  id: string;
+  group: string;
+  name: string;
+  per: Per;
+  addon: boolean;
+  note: string;
+  standard: Record<string, string>;
+  options: CatalogOption[];
+}
+export interface ExtraLine {
+  name: string;
+  note: string;
+  rate_paise: number | null;
+  unit: string;
+}
+export interface TierInfo {
+  id: string;
+  level: number;
+  name: string;
+  rate_per_sqft_paise: number;
+  note: string;
+  extras: ExtraLine[];
+}
+export interface Catalog {
+  tiers: TierInfo[];
+  groups: string[];
+  items: CatalogItem[];
+}
+export interface Plan {
+  plot_len_ft: number;
+  plot_wid_ft: number;
+  floors: number;
+  stilt: boolean;
+  bedrooms: number;
+  bathrooms: number;
+  kitchens: number;
+  windows: number;
+}
+export interface AreaLine {
+  label: string;
+  len_ft: number;
+  len_in: number;
+  wid_ft: number;
+  wid_in: number;
+  sqft: number;
+}
+export interface Pick {
+  item_id: string | null;
+  group: string;
+  item: string;
+  per: Per;
+  addon: boolean;
+  qty: number;
+  qty_manual: boolean;
+  option: string;
+  tier: number;
+  brand: string;
+  model: string;
+  spec: string;
+  price_paise: number;
+  standard_option: string;
+  standard_price_paise: number;
+  photo_file_id: string | null;
+  photo_link: string | null;
+  link: string | null;
+  photo_url?: string | null;
+  alternatives?: CatalogOption[];
+}
+export interface FixedLine {
+  label: string;
+  note: string;
+  amount_paise: number;
+}
+export interface Phase {
+  name: string;
+  weeks: number;
+}
+export interface PayRow {
+  label: string;
+  amount_paise: number;
+  percent: number | null;
+  when: string;
+  due_date: string | null;
+}
+export type PlanKind = 'stages' | 'every_days' | 'custom';
+export interface PaymentPlan {
+  kind: PlanKind;
+  every_days: number | null;
+  advance_percent: number | null;
+  count: number | null;
+  rows: PayRow[];
+}
+export interface QuoteData {
+  tier_level: number;
+  tier_name: string;
+  rate_per_sqft_paise: number;
+  plan: Plan;
+  areas: AreaLine[];
+  picks: Pick[];
+  extras: ExtraLine[];
+  fixed: FixedLine[];
+  discount_paise: number;
+  discount_note: string;
+  start_date: string | null;
+  phases: Phase[];
+  payment: PaymentPlan;
+  valid_days: number;
+  notes: string;
+}
+export type QuoteStatus = 'draft' | 'sent' | 'changes_requested' | 'accepted' | 'superseded';
+export interface Quote {
+  id: string;
+  project_id: string;
+  version: number;
+  status: QuoteStatus;
+  data: QuoteData;
+  total_paise: number;
+  built_up_sqft: number;
+  area_paise: number;
+  changes_paise: number;
+  addons_paise: number;
+  fixed_paise: number;
+  payment_total_paise: number;
+  sent_at: string | null;
+  decided_at: string | null;
+  customer_note: string | null;
+  customer_choices: Choice[] | null;
+  created_at: string;
+}
+export interface Choice {
+  group: string;
+  item: string;
+  option: string;
+  tier: number;
+  add: boolean;
+}
+
+// ---------- agreements ----------
+export interface Party {
+  name: string;
+  relation: string;
+  age: number | null;
+  address: string;
+}
+export interface AgreementDetails {
+  agreement_date: string;
+  place: string;
+  contractor: Party;
+  business_name: string;
+  owner: Party;
+  site_address: string;
+  survey_no: string;
+  terms: string[];
+  witnesses: { name: string; address: string }[];
+}
+export type AgreementStatus = 'draft' | 'ready' | 'signed' | 'void';
+export interface Agreement {
+  id: string;
+  project_id: string;
+  number: string;
+  status: AgreementStatus;
+  details: AgreementDetails;
+  fingerprint: string | null;
+  verify_code: string;
+  verify_url: string;
+  pdf_url: string | null;
+  ready_at: string | null;
+  signed_at: string | null;
+  created_at: string;
+}

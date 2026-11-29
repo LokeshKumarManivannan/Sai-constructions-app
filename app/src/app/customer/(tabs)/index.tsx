@@ -42,7 +42,7 @@ export default function CustomerMoney() {
           <Muted>{t('customer.contractValue')}</Muted>
           <Text style={{ fontSize: font.big, fontWeight: '800' }}>{formatINR(project.contract_value_paise)}</Text>
           <Muted>{t('customer.planAfterAgreement')}</Muted>
-          <BigButton label={t('stage.seeQuote')} icon="document-text" variant="secondary" onPress={() => router.push('/customer/documents')} />
+          <BigButton label={t('stage.seeQuote')} icon="document-text" variant="secondary" onPress={() => router.push('/customer/quote')} />
         </Card>
       )}
       {summary.data && <SummaryCard s={summary.data} project={project} />}
