@@ -408,6 +408,7 @@ export interface CatalogItem {
   name: string;
   per: Per;
   addon: boolean;
+  tiered: boolean;
   note: string;
   standard: Record<string, string>;
   options: CatalogOption[];
@@ -422,7 +423,7 @@ export interface TierInfo {
   id: string;
   level: number;
   name: string;
-  rate_per_sqft_paise: number;
+  premium_per_sqft_paise: number;
   note: string;
   extras: ExtraLine[];
 }
@@ -448,6 +449,7 @@ export interface AreaLine {
   wid_ft: number;
   wid_in: number;
   sqft: number;
+  rate_paise: number;
 }
 export interface Pick {
   item_id: string | null;
@@ -455,6 +457,8 @@ export interface Pick {
   item: string;
   per: Per;
   addon: boolean;
+  tiered: boolean;
+  standard_by_tier: Record<string, string>;
   qty: number;
   qty_manual: boolean;
   option: string;
@@ -487,7 +491,7 @@ export interface PayRow {
   when: string;
   due_date: string | null;
 }
-export type PlanKind = 'stages' | 'every_days' | 'custom';
+export type PlanKind = 'stages' | 'monthly' | 'every_days' | 'custom';
 export interface PaymentPlan {
   kind: PlanKind;
   every_days: number | null;
@@ -498,6 +502,10 @@ export interface PaymentPlan {
 export interface QuoteData {
   tier_level: number;
   tier_name: string;
+  tier_names: Record<string, string>;
+  premiums: Record<string, number>;
+  final: boolean;
+  rate_defaults: Record<string, number>;
   rate_per_sqft_paise: number;
   plan: Plan;
   areas: AreaLine[];
@@ -530,6 +538,8 @@ export interface Quote {
   decided_at: string | null;
   customer_note: string | null;
   customer_choices: Choice[] | null;
+  customer_tier: number | null;
+  tier_totals: Record<string, number>;
   created_at: string;
 }
 export interface Choice {

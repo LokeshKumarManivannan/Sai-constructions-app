@@ -22,7 +22,7 @@ function TierCard({ tier, onSaved }: { tier: TierInfo; onSaved: () => void }) {
   return (
     <Card>
       <Field label={t('quote.tierName')} value={x.name} onChangeText={(v) => { setX({ ...x, name: v }); setState('idle'); }} />
-      <MoneyField label={t('quote.ratePerSqft')} paise={x.rate_per_sqft_paise} onChange={(p) => { setX({ ...x, rate_per_sqft_paise: p ?? 0 }); setState('idle'); }} />
+      <MoneyField label={t('quote.premiumPerSqft')} paise={x.premium_per_sqft_paise || null} onChange={(p) => { setX({ ...x, premium_per_sqft_paise: p ?? 0 }); setState('idle'); }} />
       <Field label={t('owner.notes')} value={x.note} onChangeText={(v) => { setX({ ...x, note: v }); setState('idle'); }} />
       <BigButton
         label={state === 'saved' ? t('quote.saved') : t('common.save')}
@@ -127,7 +127,7 @@ export default function CatalogScreen() {
                   <View style={{ flex: 1 }}>
                     <Text style={{ fontWeight: '600' }}>{it.name}</Text>
                     <Text style={{ color: colors.muted, fontSize: 13 }} numberOfLines={1}>
-                      {`${it.options.map((o) => o.name).join(' / ')} · ${t(`quote.per_${it.per}`)}${it.addon ? ` · ${t('quote.addon')}` : ''}`}
+                      {`${it.options.map((o) => o.name).join(' / ')} · ${t(`quote.per_${it.per}`)}${it.addon ? ` · ${t('quote.addon')}` : !it.tiered ? ` · ${t('quote.standardAll')}` : ''}`}
                     </Text>
                   </View>
                   <Ionicons name="chevron-forward" size={18} color={colors.muted} />

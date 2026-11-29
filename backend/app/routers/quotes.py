@@ -4,7 +4,7 @@ Quote flow: draft -> sent -> accepted / changes asked -> new version. Accepting 
 contract value and, if it has none yet, its payment stages from the quote's payment plan."""
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from sqlalchemy import func, select, update
@@ -13,10 +13,11 @@ from sqlalchemy.orm import Session
 from app.auth.deps import require_owner, require_role
 from app.db import get_db
 from app.models import CatalogItem, Milestone, Project, Quote, QuoteStatus, QuoteTier, Role, StoredFile, User
-from app.schemas.quotes import CatalogOut, ChangesIn, Choice, ItemIn, Pick, QuoteCreate, QuoteData, QuoteOut, TierIn, TierOut
+from app.schemas.quotes import CatalogOut, ChangesIn, Choice, ItemIn, PaymentPlan, PayRow, Pick, QuoteCreate, QuoteData, QuoteOut, TierIn, TierOut
 from app.services import audit, catalog
 from app.services.access import get_project_for
-from app.services.quotes import apply_choices, default_qty, normalise, quote_out, totals
+from app.services.catalog_seed import DEFAULT_STAGES
+from app.services.quotes import apply_choices, apply_tier, normalise, quote_out, totals
 
 router = APIRouter(tags=["quotes"])
 owner_or_customer = require_role(Role.owner, Role.customer)
@@ -77,10 +78,10 @@ def update_tier(tier_id: uuid.UUID, body: TierIn, db: Session = Depends(get_db),
     t = db.get(QuoteTier, tier_id)
     if t is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "tier not found")
-    before = {"name": t.name, "rate": t.rate_per_sqft_paise}
+    before = {"name": t.name, "premium": t.premium_per_sqft_paise}
     for k, v in body.model_dump(mode="json").items():
         setattr(t, k, v)
-    audit.record(db, owner, "update", "quote_tier", t.id, before=before, after={"name": t.name, "rate": t.rate_per_sqft_paise})
+    audit.record(db, owner, "update", "quote_tier", t.id, before=before, after={"name": t.name, "premium": t.premium_per_sqft_paise})
     db.commit()
     return TierOut.model_validate(t)
 
@@ -97,7 +98,7 @@ async def import_sheet(file: UploadFile = File(...), db: Session = Depends(get_d
     for t in tiers:
         row = db.scalar(select(QuoteTier).where(QuoteTier.level == t["level"]))
         if row:
-            row.name, row.rate_per_sqft_paise, row.note = t["name"], t["rate"], t["note"]
+            row.name, row.premium_per_sqft_paise, row.note = t["name"], t["premium"], t["note"]
     if extras is not None:
         for row in db.scalars(select(QuoteTier)):
             row.extras = [e.model_dump() for e in extras]
@@ -128,34 +129,45 @@ def _store(q: Quote, d: QuoteData) -> None:
     q.total_paise = totals(d)["total_paise"]
 
 
-def apply_tier(db: Session, d: QuoteData, level: int) -> QuoteData:
-    """Set the tier and put every item's standard choice for it; add-ons already chosen stay."""
+def _alternatives(it) -> list:
+    return [o.model_copy(update={"variants": [v.model_copy(update={"photo_url": None}) for v in o.variants]}) for o in it.options]
+
+
+def new_quote_data(db: Session, start: date | None) -> QuoteData:
+    """A first draft: every catalog item with all its options and tiers copied in, the three tiers' names and
+    premiums, the standard stage plan, and floor rates remembered from the owner's last quote."""
     cat = catalog.read(db)
-    tier = next(t for t in cat.tiers if t.level == level)
-    picks = [p for p in d.picks if p.addon]
+    picks = []
     for it in cat.items:
         if it.addon:
             continue
-        std = next(o for o in it.options if o.name == it.standard[str(level)])
-        v = std.variants[level - 1]
-        picks.append(Pick(item_id=it.id, group=it.group, item=it.name, per=it.per, addon=False, qty=default_qty(it.per, d),
-                          option=std.name, tier=level, brand=v.brand, model=v.model, spec=v.spec, price_paise=v.price_paise,
-                          standard_option=std.name, standard_price_paise=v.price_paise,
-                          photo_file_id=v.photo_file_id, photo_link=v.photo_link, link=v.link))
-    order = {(it.group, it.name): i for i, it in enumerate(cat.items)}
-    picks.sort(key=lambda p: order.get((p.group, p.item), 10_000))
-    return d.model_copy(update={"tier_level": level, "tier_name": tier.name, "rate_per_sqft_paise": tier.rate_per_sqft_paise,
-                                "extras": tier.extras, "picks": picks})
+        picks.append(Pick(item_id=it.id, group=it.group, item=it.name, per=it.per, addon=False, tiered=it.tiered,
+                          standard_by_tier=it.standard, option=it.standard["1"], tier=1, alternatives=_alternatives(it)))
+    rates: dict[str, int] = {}
+    last = db.scalar(select(Quote).order_by(Quote.created_at.desc()).limit(1))
+    if last is not None:
+        for a in QuoteData.model_validate(last.data).areas:
+            if a.rate_paise:
+                rates[a.label] = a.rate_paise
+    d = QuoteData(
+        tier_names={str(t.level): t.name for t in cat.tiers},
+        premiums={str(t.level): t.premium_per_sqft_paise for t in cat.tiers},
+        extras=cat.tiers[0].extras if cat.tiers else [],
+        picks=picks, start_date=start, rate_defaults=rates,
+        payment=PaymentPlan(kind="stages", rows=[PayRow(label=l, when=w, percent=pc, amount_paise=0) for l, w, pc in DEFAULT_STAGES]),
+    )
+    return apply_tier(d, 1)
 
 
-def _with_alternatives(db: Session, d: QuoteData) -> QuoteData:
-    """Copy each item's options and tiers from the catalog into the quote, so the customer can choose and
-    the prices they see stay fixed for this version."""
-    items = {(it.group, it.name): it for it in catalog.read(db).items}
-    for p in d.picks:
-        it = items.get((p.group, p.item))
-        p.alternatives = [o.model_copy(update={"variants": [v.model_copy(update={"photo_url": None}) for v in o.variants]}) for o in it.options] if it else []
-    return d
+def addon_pick(db: Session, item_id: uuid.UUID) -> Pick:
+    it = next((i for i in catalog.read(db).items if i.id == item_id), None)
+    if it is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "item not found")
+    p = Pick(item_id=it.id, group=it.group, item=it.name, per=it.per, addon=it.addon, tiered=it.tiered, standard_by_tier=it.standard,
+             option=it.options[0].name, tier=1, alternatives=_alternatives(it))
+    from app.services.quotes import _set_choice
+    _set_choice(p, it.standard.get("1", it.options[0].name), 1)
+    return p
 
 
 @router.get("/projects/{project_id}/quotes", response_model=list[QuoteOut])
@@ -169,25 +181,33 @@ def list_quotes(project_id: uuid.UUID, db: Session = Depends(get_db), user: User
 
 @router.post("/projects/{project_id}/quotes", response_model=QuoteOut, status_code=201)
 def create_quote(project_id: uuid.UUID, body: QuoteCreate, db: Session = Depends(get_db), owner: User = Depends(require_owner)):
+    """First quote: a fresh draft. Later: a copy of the latest version to revise, or — with use_customer_choices —
+    the final quote made from the tier and options the customer chose."""
     p = get_project_for(db, owner, project_id)
     latest = db.scalar(select(Quote).where(Quote.project_id == project_id).order_by(Quote.version.desc()).limit(1))
     if latest is not None and latest.status == QuoteStatus.draft:
         raise HTTPException(status.HTTP_409_CONFLICT, "there is already a draft")
     if latest is not None and latest.status == QuoteStatus.accepted:
         raise HTTPException(status.HTTP_409_CONFLICT, "the quote is already accepted; use extra work for changes")
-    if latest is not None:
-        d = QuoteData.model_validate(latest.data)
-        if body.use_customer_choices and latest.customer_choices:
-            d = apply_choices(d, [Choice.model_validate(c) for c in latest.customer_choices])
-        if body.tier_level and body.tier_level != d.tier_level:
-            d = apply_tier(db, d, body.tier_level)
+    if latest is None:
+        d = new_quote_data(db, p.start_date)
     else:
-        d = apply_tier(db, QuoteData(start_date=p.start_date), body.tier_level or 1)
+        d = QuoteData.model_validate(latest.data)
+        d.final = False
+        if body.use_customer_choices:
+            if latest.customer_tier is None and not latest.customer_choices:
+                raise HTTPException(status.HTTP_409_CONFLICT, "the customer has not chosen yet")
+            d = apply_tier(d, latest.customer_tier or d.tier_level)
+            try:
+                d = apply_choices(d, [Choice.model_validate(c) for c in latest.customer_choices or []])
+            except ValueError as e:
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e)) from None
+            d.final = True
     q = Quote(project_id=project_id, version=(latest.version + 1) if latest else 1, created_by=owner.id)
     _store(q, d)
     db.add(q)
     db.flush()
-    audit.record(db, owner, "create", "quote", q.id, after={"version": q.version})
+    audit.record(db, owner, "create", "quote", q.id, after={"version": q.version, "final": d.final})
     db.commit()
     return quote_out(q)
 
@@ -207,7 +227,22 @@ def set_tier(quote_id: uuid.UUID, level: int, db: Session = Depends(get_db), own
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "tier must be 1, 2 or 3")
     q = _quote(db, owner, quote_id)
     _status(q, QuoteStatus.draft)
-    _store(q, apply_tier(db, QuoteData.model_validate(q.data), level))
+    _store(q, apply_tier(QuoteData.model_validate(q.data), level))
+    db.commit()
+    return quote_out(q)
+
+
+@router.post("/quotes/{quote_id}/addons/{item_id}", response_model=QuoteOut)
+def add_addon(quote_id: uuid.UUID, item_id: uuid.UUID, db: Session = Depends(get_db), owner: User = Depends(require_owner)):
+    """Add a site extra (sump, borewell…) with its options copied in."""
+    q = _quote(db, owner, quote_id)
+    _status(q, QuoteStatus.draft)
+    d = QuoteData.model_validate(q.data)
+    p = addon_pick(db, item_id)
+    if any(x.group == p.group and x.item == p.item for x in d.picks):
+        raise HTTPException(status.HTTP_409_CONFLICT, "already added")
+    d.picks.append(p)
+    _store(q, d)
     db.commit()
     return quote_out(q)
 
@@ -225,11 +260,10 @@ def discard_draft(quote_id: uuid.UUID, db: Session = Depends(get_db), owner: Use
 def send_quote(quote_id: uuid.UUID, db: Session = Depends(get_db), owner: User = Depends(require_owner)):
     q = _quote(db, owner, quote_id)
     _status(q, QuoteStatus.draft)
-    d = _with_alternatives(db, QuoteData.model_validate(q.data))
-    q.data = d.model_dump(mode="json")
+    d = QuoteData.model_validate(q.data)
     tot = totals(d)
     if tot["total_paise"] <= 0:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "the quote total is zero: add the measurements")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "the quote total is zero: add the floors and rates")
     if not d.payment.rows:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "add the payment plan")
     if tot["payment_total_paise"] != tot["total_paise"]:
@@ -251,6 +285,8 @@ def accept_quote(quote_id: uuid.UUID, db: Session = Depends(get_db), user: User 
     q = _quote(db, user, quote_id)
     _status(q, QuoteStatus.sent)
     d = QuoteData.model_validate(q.data)
+    if not d.final:
+        raise HTTPException(status.HTTP_409_CONFLICT, "the customer first chooses a tier; then the final quote is sent")
     p = db.get(Project, q.project_id)
     before = {"contract_value_paise": p.contract_value_paise}
     q.status, q.decided_at, q.decided_by = QuoteStatus.accepted, datetime.now(UTC), user.id
@@ -271,15 +307,17 @@ def accept_quote(quote_id: uuid.UUID, db: Session = Depends(get_db), user: User 
 def ask_changes(quote_id: uuid.UUID, body: ChangesIn, db: Session = Depends(get_db), user: User = Depends(require_role(Role.customer))):
     q = _quote(db, user, quote_id)
     _status(q, QuoteStatus.sent)
-    if not body.note.strip() and not body.choices:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "say what to change or choose options")
+    if not body.note.strip() and not body.choices and body.tier_level is None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "choose a tier, change options or write a note")
     try:
-        apply_choices(QuoteData.model_validate(q.data), body.choices)  # every choice must be on offer
+        d = QuoteData.model_validate(q.data)
+        apply_choices(apply_tier(d, body.tier_level or d.tier_level), body.choices)  # every choice must be on offer
     except ValueError as e:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e)) from None
+    q.customer_tier = body.tier_level
     q.status, q.decided_at, q.decided_by = QuoteStatus.changes_requested, datetime.now(UTC), user.id
     q.customer_note = body.note.strip() or None
     q.customer_choices = [c.model_dump() for c in body.choices] or None
-    audit.record(db, user, "update", "quote", q.id, after={"status": "changes_requested", "note": body.note, "choices": q.customer_choices})
+    audit.record(db, user, "update", "quote", q.id, after={"status": "changes_requested", "tier": body.tier_level, "note": body.note, "choices": q.customer_choices})
     db.commit()
     return quote_out(q)

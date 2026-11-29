@@ -11,14 +11,15 @@ from app.models.common import created_at_col, uuid_pk
 
 
 class QuoteTier(Base):
-    """Tier 1/2/3: the rate per sq.ft that covers each item's standard choice for that tier."""
+    """Tier 1/2/3: what is standard in each tier, and how much the tier adds per sq.ft to the project's floor rates."""
 
     __tablename__ = "quote_tiers"
 
     id: Mapped[uuid.UUID] = uuid_pk()
     level: Mapped[int] = mapped_column(Integer, unique=True)  # 1, 2, 3
     name: Mapped[str] = mapped_column(String(80))
-    rate_per_sqft_paise: Mapped[int] = mapped_column(BigInteger, default=0)
+    rate_per_sqft_paise: Mapped[int] = mapped_column(BigInteger, default=0)  # no longer used: floor rates are per project
+    premium_per_sqft_paise: Mapped[int] = mapped_column(BigInteger, default=0)  # added to the project's floor rates
     note: Mapped[str] = mapped_column(Text, default="")
     extras: Mapped[list] = mapped_column(JSONB, default=list)  # not included / extra rates (app.schemas.quotes.ExtraLine)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
@@ -37,6 +38,7 @@ class CatalogItem(Base):
     name: Mapped[str] = mapped_column(String(120))
     per: Mapped[str] = mapped_column(String(20))  # sqft | bathroom | bedroom | kitchen | window | floor | fixed | running_ft
     addon: Mapped[bool] = mapped_column(Boolean, default=False)  # not in the per-sq.ft price
+    tiered: Mapped[bool] = mapped_column(Boolean, default=True)  # False: same in every tier, not a customer choice
     note: Mapped[str] = mapped_column(Text, default="")
     standard: Mapped[dict] = mapped_column(JSONB, default=dict)  # {"1": option name, "2": …, "3": …}
 
@@ -99,6 +101,7 @@ class Quote(Base):
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     decided_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     customer_note: Mapped[str | None] = mapped_column(Text)
+    customer_tier: Mapped[int | None] = mapped_column(Integer)  # the tier the customer chose
     customer_choices: Mapped[list | None] = mapped_column(JSONB)  # what the customer picked in the app (app.schemas.quotes.Choice)
     created_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = created_at_col()

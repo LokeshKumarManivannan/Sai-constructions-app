@@ -58,7 +58,7 @@ export default function CatalogItemScreen() {
     if (!data || it) return;
     setIt(
       isNew
-        ? { id: 'new', group: group ?? data.groups[0], name: '', per: 'fixed', addon: false, note: '', standard: {}, options: [blankOption(t('quote.standardOption'))] }
+        ? { id: 'new', group: group ?? data.groups[0], name: '', per: 'fixed', addon: false, tiered: true, note: '', standard: {}, options: [blankOption(t('quote.standardOption'))] }
         : data.items.find((x) => x.id === id) ?? null,
     );
   }, [data, id, isNew, group, it, t]);
@@ -71,7 +71,7 @@ export default function CatalogItemScreen() {
     setBusy(true);
     setError(null);
     try {
-      const body = { group: it!.group, name: it!.name, per: it!.per, addon: it!.addon, note: it!.note, standard: it!.standard, options: it!.options };
+      const body = { group: it!.group, name: it!.name, per: it!.per, addon: it!.addon, tiered: it!.tiered, note: it!.note, standard: it!.standard, options: it!.options };
       await api(isNew ? '/catalog/items' : `/catalog/items/${it!.id}`, { method: isNew ? 'POST' : 'PUT', body });
       router.back();
     } catch (e) {
@@ -90,10 +90,16 @@ export default function CatalogItemScreen() {
         <ChipPicker options={PERS} value={it.per} onChange={(per) => set({ per })} labelOf={(p) => t(`quote.per_${p}`)} />
         <Muted>{t('quote.inRateOrAddon')}</Muted>
         <ChipPicker options={['in', 'addon']} value={it.addon ? 'addon' : 'in'} onChange={(v) => set({ addon: v === 'addon' })} labelOf={(v) => (v === 'addon' ? t('quote.addon') : t('quote.inRate'))} />
+        {!it.addon && (
+          <>
+            <Muted>{t('quote.customerChoosesQ')}</Muted>
+            <ChipPicker options={['yes', 'no']} value={it.tiered ? 'yes' : 'no'} onChange={(v) => set({ tiered: v === 'yes' })} labelOf={(v) => (v === 'yes' ? t('quote.customerChooses') : t('quote.standardAll'))} />
+          </>
+        )}
         <Field label={t('owner.notes')} value={it.note} onChangeText={(v) => set({ note: v })} />
       </Card>
 
-      {!it.addon && it.options.length > 1 && (
+      {!it.addon && it.tiered && it.options.length > 1 && (
         <Card>
           <Title>{t('quote.standardPerTier')}</Title>
           {[1, 2, 3].map((tier) => (

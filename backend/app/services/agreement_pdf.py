@@ -236,10 +236,19 @@ def build_pdf(number: str, d: AgreementDetails, q: QuoteData, version: int, veri
     # Schedule B: price
     story += [PageBreak(), Paragraph("Schedule B · Contract value", st["h2"])]
     rows = [[_p("", "cellb"), _p("Details", "cellb"), _p("Amount", "cellrb")]]
+    prem = q.premiums.get(str(q.tier_level), 0)
+    per_floor = any(a.rate_paise for a in q.areas)
     for a in q.areas:
         dims = f"{a.len_ft:g}'{f'{a.len_in:g}\"' if a.len_in else ''} × {a.wid_ft:g}'{f'{a.wid_in:g}\"' if a.wid_in else ''}" if (a.len_ft or a.wid_ft) else ""
-        rows.append([_p(a.label), _p(dims), _p(f"{a.sqft:,} sq.ft", "cellr")])
-    rows.append([_p("Built-up area × rate", "cellb"), _p(f"{tot['built_up_sqft']:,} sq.ft × {inr(q.rate_per_sqft_paise)} ({q.tier_name})"), _p(inr(tot["area_paise"]), "cellr")])
+        if per_floor:
+            rate = a.rate_paise + prem
+            rows.append([_p(a.label), _p(f"{dims}  ·  {a.sqft:,} sq.ft × {inr(rate)}" if dims else f"{a.sqft:,} sq.ft × {inr(rate)}"), _p(inr(a.sqft * rate), "cellr")])
+        else:
+            rows.append([_p(a.label), _p(dims), _p(f"{a.sqft:,} sq.ft", "cellr")])
+    if per_floor:
+        rows.append([_p("Built-up area", "cellb"), _p(f"{tot['built_up_sqft']:,} sq.ft · {q.tier_name}" + (f" (floor rate + {inr(prem)} per sq.ft)" if prem else "")), _p(inr(tot["area_paise"]), "cellr")])
+    else:
+        rows.append([_p("Built-up area × rate", "cellb"), _p(f"{tot['built_up_sqft']:,} sq.ft × {inr(q.rate_per_sqft_paise)} ({q.tier_name})"), _p(inr(tot["area_paise"]), "cellr")])
     for p in [x for x in q.picks if not x.addon and pick_amount(x) != 0]:
         chosen = f"{p.option}, " if p.option != p.standard_option else ""
         std = f" ({p.standard_option})" if p.option != p.standard_option else ""

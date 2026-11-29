@@ -154,9 +154,26 @@ def art(item: str, option: str) -> str | None:
 
 
 TIERS = [
-    {"level": 1, "name": "Tier 1 · Standard", "rate": 1950, "note": "Good brands, value for money"},
-    {"level": 2, "name": "Tier 2 · Premium", "rate": 2300, "note": "Better brands and finishes"},
-    {"level": 3, "name": "Tier 3 · Luxury", "rate": 2900, "note": "Top brands, concealed fittings, teak"},
+    {"level": 1, "name": "Tier 1 · Standard", "premium": 0, "note": "Good brands, value for money"},
+    {"level": 2, "name": "Tier 2 · Premium", "premium": 400, "note": "Better brands and finishes"},
+    {"level": 3, "name": "Tier 3 · Luxury", "premium": 800, "note": "Top brands, concealed fittings, teak"},
+]
+
+# The contractor's construction standard: shown to the customer but the same in every tier, not a choice.
+FIXED = {"Cement", "Steel (TMT bars)", "Walls", "Concrete", "Waterproofing", "Wires", "Points included",
+         "Distribution board and MCBs", "Pipes", "Health faucet and angle valves", "Window grills", "Terrace finish",
+         "Wall tiles above platform", "Bathroom doors", "Doors and windows polish"}
+
+
+def tiered(name: str) -> bool:
+    return name not in FIXED
+
+# One stage plan, in plain steps; the owner can change the percentages.
+DEFAULT_STAGES = [
+    ("Advance", "At signing the agreement", 10), ("Foundation", "When foundation and basement are done", 15),
+    ("Ground floor roof", "When the ground floor roof slab is laid", 15), ("First floor roof", "When the first floor roof slab is laid", 15),
+    ("Second floor roof", "When the second floor roof slab is laid", 10), ("Brick work", "When brick work is done", 10),
+    ("Plastering", "When plastering is done", 10), ("Flooring", "When flooring is done", 10), ("Handover", "At handover", 5),
 ]
 
 NOT_INCLUDED = [
