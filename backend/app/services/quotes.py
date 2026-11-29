@@ -126,15 +126,18 @@ def _add_months(day: date, months: int) -> date:
 
 
 def plan_rows(d: QuoteData, total: int) -> list[PayRow]:
-    """Amounts for the plan: stages by percent, or monthly (advance + equal months). Always adds up to the total."""
+    """Amounts for the plan: stages by percent, or advance + equal instalments every 2 weeks / every month.
+    Always adds up to the total."""
     p = d.payment
-    if p.kind == "monthly" and p.count:
+    if p.kind in ("monthly", "biweekly") and p.count:
+        step = (lambda k: _add_months(d.start_date, k)) if p.kind == "monthly" else (lambda k: d.start_date + timedelta(days=14 * k))
+        word = "Month" if p.kind == "monthly" else "Instalment"
         adv = round(total * (p.advance_percent or 0) / 100 / ROUND) * ROUND
         each = (total - adv) // p.count // ROUND * ROUND
         rows = [PayRow(label="Advance", when="At signing the agreement", percent=p.advance_percent, amount_paise=adv, due_date=d.start_date)]
         for k in range(1, p.count + 1):
-            rows.append(PayRow(label=f"Month {k}", amount_paise=total - adv - each * (p.count - 1) if k == p.count else each,
-                               due_date=_add_months(d.start_date, k) if d.start_date else None))
+            rows.append(PayRow(label=f"{word} {k}", amount_paise=total - adv - each * (p.count - 1) if k == p.count else each,
+                               due_date=step(k) if d.start_date else None))
         return rows
     if p.kind == "stages" and p.rows:
         out, used = [], 0

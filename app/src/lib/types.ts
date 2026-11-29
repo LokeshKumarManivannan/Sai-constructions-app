@@ -491,7 +491,7 @@ export interface PayRow {
   when: string;
   due_date: string | null;
 }
-export type PlanKind = 'stages' | 'monthly' | 'every_days' | 'custom';
+export type PlanKind = 'stages' | 'biweekly' | 'monthly' | 'every_days' | 'custom';
 export interface PaymentPlan {
   kind: PlanKind;
   every_days: number | null;

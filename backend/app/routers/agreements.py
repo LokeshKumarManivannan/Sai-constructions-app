@@ -9,7 +9,8 @@ import secrets
 import uuid
 from datetime import UTC, date, datetime
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import BaseModel, Field
 from fastapi.responses import HTMLResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -17,7 +18,7 @@ from sqlalchemy.orm import Session
 from app.auth.deps import require_owner, require_role
 from app.config import settings
 from app.db import get_db
-from app.models import Agreement, AgreementStatus, Customer, Project, Quote, QuoteStatus, Role, StoredFile, User
+from app.models import Agreement, AgreementStatus, Customer, Project, ProjectStatus, Quote, QuoteStatus, Role, StoredFile, User
 from app.schemas.agreements import AgreementDetails, AgreementOut, Party
 from app.schemas.quotes import QuoteData
 from app.services import audit, storage
@@ -120,6 +121,9 @@ def send(agreement_id: uuid.UUID, db: Session = Depends(get_db), owner: User = D
     if a.status != AgreementStatus.draft:
         raise HTTPException(status.HTTP_409_CONFLICT, f"agreement is {a.status.value}")
     a.status, a.ready_at = AgreementStatus.ready, datetime.now(UTC)
+    d = AgreementDetails.model_validate(a.details)
+    a.signatures = [{"role": "contractor", "name": d.contractor.name, "user_id": str(owner.id), "phone": owner.phone,
+                     "at": a.ready_at.isoformat(timespec="seconds"), "method": "in-app (checked and sent)", "fingerprint": a.fingerprint}]
     audit.record(db, owner, "update", "agreement", a.id, after={"status": "ready", "fingerprint": a.fingerprint})
     db.commit()
     return _out(a)
@@ -136,11 +140,61 @@ def void(agreement_id: uuid.UUID, db: Session = Depends(get_db), owner: User = D
     return _out(a)
 
 
+class SignIn(BaseModel):
+    name: str = Field(min_length=2, max_length=120)  # typed full name
+    agree: bool
+
+
+@router.post("/agreements/{agreement_id}/sign", response_model=AgreementOut)
+def sign(agreement_id: uuid.UUID, body: SignIn, request: Request, db: Session = Depends(get_db), user: User = Depends(require_role(Role.customer))):
+    """The customer signs in the app: typed name + "I have read and agree", with time and IP. Aadhaar eSign will
+    replace this method; the record format stays the same."""
+    a = _get(db, user, agreement_id)
+    if a.status != AgreementStatus.ready:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"agreement is {a.status.value}")
+    if not body.agree:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "tick that you have read and agree")
+    now = datetime.now(UTC)
+    a.signatures = [*a.signatures, {"role": "customer", "name": body.name.strip(), "user_id": str(user.id), "phone": user.phone,
+                                    "at": now.isoformat(timespec="seconds"), "method": "in-app (typed name and consent)",
+                                    "ip": request.client.host if request.client else None, "fingerprint": a.fingerprint}]
+    a.status, a.signed_at = AgreementStatus.signed, now
+    p = db.get(Project, a.project_id)
+    if p.status == ProjectStatus.quote:
+        p.status = ProjectStatus.contract_signed
+    audit.record(db, user, "update", "agreement", a.id, after={"status": "signed", "fingerprint": a.fingerprint})
+    db.commit()
+    return _out(a)
+
+
+# ---------- where the customer stands ----------
+@router.get("/projects/{project_id}/journey")
+def journey(project_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(owner_or_customer)) -> dict:
+    """One word for the customer's status card: awaiting_quote, quote_ready, changes_sent, final_ready,
+    agreement_preparing, sign_agreement, signed, work, handed_over."""
+    p = get_project_for(db, user, project_id)
+    if p.status in (ProjectStatus.in_progress,):
+        return {"step": "work"}
+    if p.status in (ProjectStatus.handed_over, ProjectStatus.closed):
+        return {"step": "handed_over"}
+    a = db.scalar(select(Agreement).where(Agreement.project_id == project_id, Agreement.status != AgreementStatus.void))
+    if a is not None and a.status == AgreementStatus.signed or p.status == ProjectStatus.contract_signed:
+        return {"step": "signed"}
+    q = db.scalar(select(Quote).where(Quote.project_id == project_id, Quote.status != QuoteStatus.draft).order_by(Quote.version.desc()).limit(1))
+    if q is None:
+        return {"step": "awaiting_quote"}
+    if q.status == QuoteStatus.accepted:
+        return {"step": "sign_agreement" if a is not None and a.status == AgreementStatus.ready else "agreement_preparing"}
+    if q.status == QuoteStatus.changes_requested:
+        return {"step": "changes_sent"}
+    return {"step": "final_ready" if QuoteData.model_validate(q.data).final else "quote_ready"}
+
+
 # ---------- public verification (no login): what the QR code on the printout opens ----------
 STATUS_TEXT = {
     AgreementStatus.draft: ("Draft", "This agreement is still being prepared. It is not final.", "#A8660F"),
     AgreementStatus.ready: ("Sent for signing", "This is the current agreement. It has not been signed electronically yet.", "#A8660F"),
-    AgreementStatus.signed: ("Signed", "This agreement was signed electronically by both parties.", "#2F8F5B"),
+    AgreementStatus.signed: ("Signed", "This agreement was signed in the Sai Constructions app by both parties.", "#2F8F5B"),
     AgreementStatus.void: ("Cancelled", "This agreement was cancelled and replaced. Do not rely on this copy.", "#C2352B"),
 }
 
@@ -158,7 +212,7 @@ def verify(code: str, db: Session = Depends(get_db)):
             ("Between", f"{d.contractor.name} ({d.business_name}) and {d.owner.name}"), ("Site", d.site_address),
             ("Status updated", when.strftime("%d %b %Y, %H:%M UTC")), ("Fingerprint", (a.fingerprint or "")[:16].upper())]
     for s in a.signatures or []:
-        rows.append((f"Signed by {html.escape(s.get('name', ''))}", html.escape(s.get("at", ""))))
+        rows.append((f"Signed by {s.get('name', '')} ({s.get('role', '')})", f"{s.get('at', '')} · {s.get('method', '')}"))
     table = "".join(f"<tr><td>{html.escape(k)}</td><td>{html.escape(str(v))}</td></tr>" for k, v in rows)
     link = signed_url(a.pdf_file_id) if a.status != AgreementStatus.void else None
     body = (f"<p class='tag' style='background:{color}'>{label}</p><h1>Sai Constructions agreement</h1><p>{note}</p>"

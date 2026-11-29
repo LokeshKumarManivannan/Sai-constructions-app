@@ -184,7 +184,7 @@ class PayRow(BaseModel):
 
 
 class PaymentPlan(BaseModel):
-    kind: Literal["stages", "monthly", "every_days", "custom"] = "stages"  # stages | monthly (the other two: older quotes)
+    kind: Literal["stages", "biweekly", "monthly", "every_days", "custom"] = "stages"  # stages | biweekly | monthly (last two: older quotes)
     every_days: int | None = Field(default=None, ge=1, le=120)
     advance_percent: float | None = Field(default=None, ge=0, le=100)
     count: int | None = Field(default=None, ge=1, le=60)

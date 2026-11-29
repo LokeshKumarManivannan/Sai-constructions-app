@@ -49,7 +49,7 @@ class NotificationOut(BaseModel):
     id: str
     # customer: agreement_ready | quote_sent | payment_due | extra_work | check_payment | payment_confirmed | photos | document | trade_ongoing | trade_done
     # owner: confirm_payment | disputed | overdue | untagged | extra_decided | photos | supervisor_spent
-    #        | bank_to_explain | bank_statement_due | bank_gap | money_request | quote_decided
+    #        | bank_to_explain | bank_statement_due | bank_gap | money_request | quote_decided | agreement_signed
     kind: str
     action: bool
     project_id: str | None = None
@@ -172,6 +172,10 @@ def _owner(db: Session, user: User, since: datetime) -> list[NotificationOut]:
         out.append(NotificationOut(id=f"qd-{q.id}", kind="quote_decided", action=q.status == QuoteStatus.changes_requested,
                                    at=q.decided_at, amount_paise=q.total_paise, status=q.status.value, name=q.customer_note or ", ".join(c["item"] for c in (q.customer_choices or [])),
                                    project_id=str(q.project_id), project_name=db.get(Project, q.project_id).name))
+
+    for a in db.scalars(select(Agreement).where(Agreement.status == AgreementStatus.signed, Agreement.signed_at >= since)):
+        out.append(NotificationOut(id=f"as-{a.id}", kind="agreement_signed", action=False, at=a.signed_at, name=a.number,
+                                   project_id=str(a.project_id), project_name=db.get(Project, a.project_id).name))
 
     for r in db.scalars(select(MoneyRequest).where(MoneyRequest.status == MoneyRequestStatus.pending)):
         out.append(NotificationOut(id=f"mr-{r.id}", kind="money_request", action=True, at=r.created_at, amount_paise=r.amount_paise,

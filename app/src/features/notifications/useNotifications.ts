@@ -28,7 +28,8 @@ export type Notification = {
     | 'money_request'
     | 'quote_sent'
     | 'agreement_ready'
-    | 'quote_decided';
+    | 'quote_decided'
+    | 'agreement_signed';
   action: boolean;
   project_id: string | null;
   project_name: string | null;
