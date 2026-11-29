@@ -385,19 +385,32 @@ export interface MoneyRequest {
   created_at: string;
 }
 
-// ---------- quotes ----------
-export interface TierItem {
-  name: string;
-  spec: string;
+// ---------- catalog and quotes ----------
+export type Per = 'sqft' | 'bathroom' | 'bedroom' | 'kitchen' | 'window' | 'floor' | 'fixed' | 'running_ft';
+export interface CatalogVariant {
+  tier: number;
   brand: string;
-  allowance_paise: number | null;
-  link: string | null;
+  model: string;
+  spec: string;
+  price_paise: number;
   photo_file_id: string | null;
+  photo_link: string | null;
+  link: string | null;
   photo_url?: string | null;
 }
-export interface TierSection {
-  title: string;
-  items: TierItem[];
+export interface CatalogOption {
+  name: string;
+  variants: CatalogVariant[];
+}
+export interface CatalogItem {
+  id: string;
+  group: string;
+  name: string;
+  per: Per;
+  addon: boolean;
+  note: string;
+  standard: Record<string, string>;
+  options: CatalogOption[];
 }
 export interface ExtraLine {
   name: string;
@@ -405,14 +418,28 @@ export interface ExtraLine {
   rate_paise: number | null;
   unit: string;
 }
-export interface Tier {
+export interface TierInfo {
   id: string;
+  level: number;
   name: string;
   rate_per_sqft_paise: number;
   note: string;
-  sections: TierSection[];
   extras: ExtraLine[];
-  seq: number;
+}
+export interface Catalog {
+  tiers: TierInfo[];
+  groups: string[];
+  items: CatalogItem[];
+}
+export interface Plan {
+  plot_len_ft: number;
+  plot_wid_ft: number;
+  floors: number;
+  stilt: boolean;
+  bedrooms: number;
+  bathrooms: number;
+  kitchens: number;
+  windows: number;
 }
 export interface AreaLine {
   label: string;
@@ -421,6 +448,28 @@ export interface AreaLine {
   wid_ft: number;
   wid_in: number;
   sqft: number;
+}
+export interface Pick {
+  item_id: string | null;
+  group: string;
+  item: string;
+  per: Per;
+  addon: boolean;
+  qty: number;
+  qty_manual: boolean;
+  option: string;
+  tier: number;
+  brand: string;
+  model: string;
+  spec: string;
+  price_paise: number;
+  standard_option: string;
+  standard_price_paise: number;
+  photo_file_id: string | null;
+  photo_link: string | null;
+  link: string | null;
+  photo_url?: string | null;
+  alternatives?: CatalogOption[];
 }
 export interface FixedLine {
   label: string;
@@ -447,12 +496,13 @@ export interface PaymentPlan {
   rows: PayRow[];
 }
 export interface QuoteData {
-  tier_id: string | null;
+  tier_level: number;
   tier_name: string;
   rate_per_sqft_paise: number;
-  sections: TierSection[];
-  extras: ExtraLine[];
+  plan: Plan;
   areas: AreaLine[];
+  picks: Pick[];
+  extras: ExtraLine[];
   fixed: FixedLine[];
   discount_paise: number;
   discount_note: string;
@@ -472,10 +522,20 @@ export interface Quote {
   total_paise: number;
   built_up_sqft: number;
   area_paise: number;
+  changes_paise: number;
+  addons_paise: number;
   fixed_paise: number;
   payment_total_paise: number;
   sent_at: string | null;
   decided_at: string | null;
   customer_note: string | null;
+  customer_choices: Choice[] | null;
   created_at: string;
+}
+export interface Choice {
+  group: string;
+  item: string;
+  option: string;
+  tier: number;
+  add: boolean;
 }

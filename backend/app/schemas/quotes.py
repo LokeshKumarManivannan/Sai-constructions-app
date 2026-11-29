@@ -7,38 +7,87 @@ from pydantic import BaseModel, Field, HttpUrl, field_validator
 from app.models import QuoteStatus
 from app.schemas.core import ORM
 
+Per = Literal["sqft", "bathroom", "bedroom", "kitchen", "window", "floor", "fixed", "running_ft"]
 
-# ---------- tier content ----------
-class TierItem(BaseModel):
-    name: str = Field(min_length=1, max_length=120)  # e.g. "Cement for RCC"
-    spec: str = Field(default="", max_length=600)  # what exactly: size, grade, count
+
+def _url(v: str | None) -> str | None:
+    v = (v or "").strip()
+    if not v:
+        return None
+    if not v.startswith(("http://", "https://")):
+        v = "https://" + v
+    HttpUrl(v)
+    return v
+
+
+# ---------- catalog ----------
+class VariantIn(BaseModel):
+    tier: int = Field(ge=1, le=3)
     brand: str = Field(default="", max_length=120)
-    allowance_paise: int | None = Field(default=None, ge=0)  # price included per unit; more costly choice = extra work
-    link: str | None = Field(default=None, max_length=500)
+    model: str = Field(default="", max_length=160)
+    spec: str = Field(default="", max_length=600)
+    price_paise: int = Field(default=0, ge=0)
     photo_file_id: uuid.UUID | None = None
-    photo_url: str | None = None  # filled on output only
+    photo_link: str | None = None
+    link: str | None = None
 
-    @field_validator("link")
+    _u = field_validator("photo_link", "link")(classmethod(lambda cls, v: _url(v)))
+
+
+class VariantOut(VariantIn):
+    photo_url: str | None = None
+
+
+class OptionIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    variants: list[VariantIn] = Field(min_length=3, max_length=3)
+
+    @field_validator("variants")
     @classmethod
-    def _link(cls, v: str | None) -> str | None:
-        v = (v or "").strip()
-        if not v:
-            return None
-        if not v.startswith(("http://", "https://")):
-            v = "https://" + v
-        HttpUrl(v)
+    def _tiers(cls, v: list[VariantIn]) -> list[VariantIn]:
+        if sorted(x.tier for x in v) != [1, 2, 3]:
+            raise ValueError("each option needs tier 1, 2 and 3")
+        return sorted(v, key=lambda x: x.tier)
+
+
+class OptionOut(BaseModel):
+    name: str
+    variants: list[VariantOut]
+
+
+class ItemIn(BaseModel):
+    group: str = Field(min_length=1, max_length=80)
+    name: str = Field(min_length=1, max_length=120)
+    per: Per
+    addon: bool = False
+    note: str = Field(default="", max_length=600)
+    standard: dict[str, str] = {}  # {"1": option name, …}; missing tiers use the first option
+    options: list[OptionIn] = Field(min_length=1)
+
+    @field_validator("options")
+    @classmethod
+    def _unique(cls, v: list[OptionIn]) -> list[OptionIn]:
+        names = [o.name for o in v]
+        if len(set(names)) != len(names):
+            raise ValueError("option names must be different")
         return v
 
 
-class TierSection(BaseModel):
-    title: str = Field(min_length=1, max_length=80)
-    items: list[TierItem] = []
+class ItemOut(BaseModel):
+    id: uuid.UUID
+    group: str
+    name: str
+    per: Per
+    addon: bool
+    note: str
+    standard: dict[str, str]
+    options: list[OptionOut]
 
 
 class ExtraLine(BaseModel):
     """Not included / charged separately, optionally with a rate (e.g. "Extra 5A point", ₹800, "per point")."""
 
-    name: str = Field(min_length=1, max_length=120)
+    name: str = Field(min_length=1, max_length=160)
     note: str = Field(default="", max_length=300)
     rate_paise: int | None = Field(default=None, ge=0)
     unit: str = Field(default="", max_length=30)
@@ -48,28 +97,68 @@ class TierIn(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     rate_per_sqft_paise: int = Field(ge=0)
     note: str = ""
-    sections: list[TierSection] = []
     extras: list[ExtraLine] = []
 
 
 class TierOut(ORM, TierIn):
     id: uuid.UUID
-    seq: int
-    updated_at: datetime
+    level: int
+
+
+class CatalogOut(BaseModel):
+    tiers: list[TierOut]
+    groups: list[str]
+    items: list[ItemOut]
 
 
 # ---------- quote content ----------
+class Plan(BaseModel):
+    plot_len_ft: float = Field(default=0, ge=0)
+    plot_wid_ft: float = Field(default=0, ge=0)
+    floors: int = Field(default=1, ge=1, le=6)  # 1 = ground only, 3 = G+2
+    stilt: bool = False
+    bedrooms: int = Field(default=0, ge=0, le=40)
+    bathrooms: int = Field(default=0, ge=0, le=40)
+    kitchens: int = Field(default=1, ge=0, le=10)
+    windows: int = Field(default=0, ge=0, le=200)
+
+
 class AreaLine(BaseModel):
-    label: str = Field(min_length=1, max_length=60)  # "Ground floor"
+    label: str = Field(min_length=1, max_length=60)
     len_ft: float = Field(default=0, ge=0)
     len_in: float = Field(default=0, ge=0, lt=12)
     wid_ft: float = Field(default=0, ge=0)
     wid_in: float = Field(default=0, ge=0, lt=12)
-    sqft: int = Field(default=0, ge=0)  # computed from the sizes when they are given
+    sqft: int = Field(default=0, ge=0)
+
+
+class Pick(BaseModel):
+    """The choice for one catalog item, copied in full so the quote stands on its own."""
+
+    item_id: uuid.UUID | None = None
+    group: str
+    item: str
+    per: Per
+    addon: bool = False
+    qty: float = Field(default=1, ge=0)
+    qty_manual: bool = False  # owner typed the quantity; otherwise it follows the plan
+    option: str
+    tier: int = Field(ge=1, le=3)
+    brand: str = ""
+    model: str = ""
+    spec: str = ""
+    price_paise: int = Field(default=0, ge=0)
+    standard_option: str = ""
+    standard_price_paise: int = Field(default=0, ge=0)  # the tier's standard choice: already in the sq.ft rate
+    photo_file_id: uuid.UUID | None = None
+    photo_link: str | None = None
+    link: str | None = None
+    photo_url: str | None = None  # output only
+    alternatives: list[OptionOut] = []  # every option × tier, copied when sent, so the customer can choose
 
 
 class FixedLine(BaseModel):
-    label: str = Field(min_length=1, max_length=120)  # "RCC sump 12000 L"
+    label: str = Field(min_length=1, max_length=120)
     note: str = Field(default="", max_length=200)
     amount_paise: int = Field(ge=0)
 
@@ -82,26 +171,27 @@ class Phase(BaseModel):
 class PayRow(BaseModel):
     label: str = Field(min_length=1, max_length=120)
     amount_paise: int = Field(ge=0)
-    percent: float | None = Field(default=None, ge=0, le=100)  # stage plans: share of the total
-    when: str = Field(default="", max_length=120)  # "When foundation is done" (stage-wise)
-    due_date: date | None = None  # fixed date (time-based plans)
+    percent: float | None = Field(default=None, ge=0, le=100)
+    when: str = Field(default="", max_length=120)
+    due_date: date | None = None
 
 
 class PaymentPlan(BaseModel):
     kind: Literal["stages", "every_days", "custom"] = "stages"
     every_days: int | None = Field(default=None, ge=1, le=120)
     advance_percent: float | None = Field(default=None, ge=0, le=100)
-    count: int | None = Field(default=None, ge=1, le=60)  # number of instalments after the advance
+    count: int | None = Field(default=None, ge=1, le=60)
     rows: list[PayRow] = []
 
 
 class QuoteData(BaseModel):
-    tier_id: uuid.UUID | None = None
+    tier_level: int = Field(default=1, ge=1, le=3)
     tier_name: str = ""
     rate_per_sqft_paise: int = Field(default=0, ge=0)
-    sections: list[TierSection] = []  # snapshot of the tier, editable for this customer
-    extras: list[ExtraLine] = []
+    plan: Plan = Plan()
     areas: list[AreaLine] = []
+    picks: list[Pick] = []
+    extras: list[ExtraLine] = []
     fixed: list[FixedLine] = []
     discount_paise: int = Field(default=0, ge=0)
     discount_note: str = Field(default="", max_length=200)
@@ -113,11 +203,23 @@ class QuoteData(BaseModel):
 
 
 class QuoteCreate(BaseModel):
-    tier_id: uuid.UUID | None = None  # None = copy the latest version
+    tier_level: int | None = Field(default=None, ge=1, le=3)  # None = copy the latest version
+    use_customer_choices: bool = False  # revise with what the customer chose in the app
+
+
+class Choice(BaseModel):
+    group: str
+    item: str
+    option: str
+    tier: int = Field(ge=1, le=3)
+    add: bool = True  # add-ons: False = the customer does not want it
 
 
 class ChangesIn(BaseModel):
-    note: str = Field(min_length=1, max_length=1000)
+    """Customer asks for changes: a note, their own choices, or both."""
+
+    note: str = Field(default="", max_length=1000)
+    choices: list[Choice] = []
 
 
 class QuoteOut(ORM):
@@ -129,9 +231,12 @@ class QuoteOut(ORM):
     total_paise: int
     built_up_sqft: int = 0
     area_paise: int = 0
+    changes_paise: int = 0
+    addons_paise: int = 0
     fixed_paise: int = 0
     payment_total_paise: int = 0
     sent_at: datetime | None
     decided_at: datetime | None
     customer_note: str | None
+    customer_choices: list[Choice] | None = None
     created_at: datetime

@@ -164,7 +164,7 @@ def _owner(db: Session, user: User, since: datetime) -> list[NotificationOut]:
 
     for q in db.scalars(select(Quote).where(Quote.status.in_([QuoteStatus.accepted, QuoteStatus.changes_requested]), Quote.decided_at >= since)):
         out.append(NotificationOut(id=f"qd-{q.id}", kind="quote_decided", action=q.status == QuoteStatus.changes_requested,
-                                   at=q.decided_at, amount_paise=q.total_paise, status=q.status.value, name=q.customer_note or "",
+                                   at=q.decided_at, amount_paise=q.total_paise, status=q.status.value, name=q.customer_note or ", ".join(c["item"] for c in (q.customer_choices or [])),
                                    project_id=str(q.project_id), project_name=db.get(Project, q.project_id).name))
 
     for r in db.scalars(select(MoneyRequest).where(MoneyRequest.status == MoneyRequestStatus.pending)):

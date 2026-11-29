@@ -17,7 +17,7 @@ from app.auth.deps import require_owner
 from app.config import settings
 from app.db import get_db
 from app.models import Project, User
-from app.services import exports
+from app.services import catalog, exports
 
 router = APIRouter(tags=["exports"])
 LINK_TTL = 600
@@ -25,7 +25,7 @@ XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
 class ExportIn(BaseModel):
-    kind: Literal["project", "year", "bills"]
+    kind: Literal["project", "year", "bills", "catalog"]
     project_id: uuid.UUID | None = None
     fy: str | None = None  # e.g. 2026-27
 
@@ -62,7 +62,7 @@ def export_link(body: ExportIn, db: Session = Depends(get_db), _: User = Depends
 
 @router.get("/exports/download")
 def export_download(
-    kind: Literal["project", "year", "bills"],
+    kind: Literal["project", "year", "bills", "catalog"],
     exp: int,
     sig: str,
     background: BackgroundTasks,
@@ -79,6 +79,10 @@ def export_download(
         data = exports.project_workbook(db, project)
         name = f"{exports._safe(project.name)}-statement.xlsx"
         return Response(data, media_type=XLSX, headers={"Content-Disposition": f'attachment; filename="{name}"'})
+    if kind == "catalog":
+        data = catalog.export_xlsx(db)
+        db.commit()
+        return Response(data, media_type=XLSX, headers={"Content-Disposition": 'attachment; filename="Sai-Constructions-catalog.xlsx"'})
     if kind == "year":
         data = exports.year_workbook(db, fy)
         name = f"Sai-Constructions-FY{fy}.xlsx"

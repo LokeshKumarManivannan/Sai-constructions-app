@@ -1,18 +1,62 @@
 /** Quote maths shared by the builder and the viewer. The server recomputes totals; these only preview them. */
-import type { AreaLine, PayRow, Phase, PaymentPlan, QuoteData } from '@/lib/types';
+import type { AreaLine, CatalogItem, PayRow, Per, Phase, PaymentPlan, Pick, QuoteData } from '@/lib/types';
 
 export function sqft(a: AreaLine): number {
   if (a.len_ft || a.len_in || a.wid_ft || a.wid_in) return Math.floor((a.len_ft + a.len_in / 12) * (a.wid_ft + a.wid_in / 12) + 0.5);
   return a.sqft;
 }
 
+/** Same rules as the server (app/services/quotes.py): quantities follow the plan unless typed in. */
+export function defaultQty(per: Per, d: QuoteData): number {
+  const p = d.plan;
+  switch (per) {
+    case 'sqft':
+      return d.areas.reduce((s, a) => s + sqft(a), 0);
+    case 'bathroom':
+      return p.bathrooms;
+    case 'bedroom':
+      return p.bedrooms;
+    case 'kitchen':
+      return p.kitchens;
+    case 'window':
+      return p.windows;
+    case 'floor':
+      return p.floors;
+    case 'running_ft':
+      return p.plot_len_ft && p.plot_wid_ft ? Math.max(Math.round(2 * (p.plot_len_ft + p.plot_wid_ft)) - 12, 0) : 0;
+    default:
+      return 1;
+  }
+}
+
+export const qtyOf = (p: Pick, d: QuoteData) => (p.per === 'sqft' || !p.qty_manual ? defaultQty(p.per, d) : p.qty);
+
+/** What a pick adds to the total: full price for add-ons, otherwise the difference from the tier's standard. */
+export const pickAmount = (p: Pick, d: QuoteData) => Math.round((p.addon ? p.price_paise : p.price_paise - p.standard_price_paise) * qtyOf(p, d));
+
 export function quoteTotals(d: QuoteData) {
   const built = d.areas.reduce((s, a) => s + sqft(a), 0);
   const area = built * d.rate_per_sqft_paise;
+  const changes = d.picks.filter((p) => !p.addon).reduce((s, p) => s + pickAmount(p, d), 0);
+  const addons = d.picks.filter((p) => p.addon).reduce((s, p) => s + pickAmount(p, d), 0);
   const fixed = d.fixed.reduce((s, f) => s + f.amount_paise, 0);
-  const total = Math.max(area + fixed - d.discount_paise, 0);
+  const total = Math.max(area + changes + addons + fixed - d.discount_paise, 0);
   const planned = d.payment.rows.reduce((s, r) => s + r.amount_paise, 0);
-  return { built, area, fixed, total, planned };
+  return { built, area, changes, addons, fixed, total, planned };
+}
+
+/** A pick for an item, option and tier; the standard price is the quote tier's standard choice. */
+export function makePick(it: CatalogItem, option: string, tier: number, level: number, prev?: Pick): Pick {
+  const v = it.options.find((o) => o.name === option)!.variants[tier - 1];
+  const stdName = it.standard[String(level)] ?? it.options[0].name;
+  const std = it.options.find((o) => o.name === stdName)!.variants[level - 1];
+  return {
+    item_id: it.id, group: it.group, item: it.name, per: it.per, addon: it.addon,
+    qty: prev?.qty ?? 1, qty_manual: prev?.qty_manual ?? false,
+    option, tier, brand: v.brand, model: v.model, spec: v.spec, price_paise: v.price_paise,
+    standard_option: stdName, standard_price_paise: std.price_paise,
+    photo_file_id: v.photo_file_id, photo_link: v.photo_link, link: v.link, photo_url: v.photo_url,
+  };
 }
 
 /** Typical G+2 house; the owner edits names and weeks per project. */

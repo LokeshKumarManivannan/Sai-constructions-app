@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { api } from '@/lib/api';
 import { formatINR } from '@/lib/money';
 import { useApi } from '@/lib/useApi';
-import type { Project, Quote, Tier } from '@/lib/types';
+import type { Catalog, Project, Quote } from '@/lib/types';
 import { BigButton, Card, ChipPicker, ErrorText, Loading, Muted, StatusChip, Title } from '@/ui/components';
 
 import { QuoteBuilder } from './QuoteBuilder';
@@ -14,13 +14,14 @@ import { quoteTone, QuoteView } from './QuoteView';
 export function QuoteSection({ project, onProjectChanged }: { project: Project; onProjectChanged: () => void }) {
   const { t } = useTranslation();
   const quotes = useApi<Quote[]>(`/projects/${project.id}/quotes`);
-  const tiers = useApi<Tier[]>('/quote-tiers');
-  const [tierId, setTierId] = useState<string | null>(null);
+  const catalog = useApi<Catalog>('/catalog');
+  const [level, setLevel] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [sure, setSure] = useState(false);
 
-  if (!quotes.data || !tiers.data) return <Loading />;
+  if (!quotes.data || !catalog.data) return <Loading />;
+  const tiers = catalog.data.tiers;
   const [latest, ...older] = quotes.data;
 
   async function run(fn: () => Promise<unknown>) {
@@ -44,9 +45,10 @@ export function QuoteSection({ project, onProjectChanged }: { project: Project; 
       <Card>
         <Title>{t('quote.makeTitle')}</Title>
         <Muted>{t('quote.pickTier')}</Muted>
-        <ChipPicker options={tiers.data.map((x) => x.id)} value={tierId} onChange={setTierId} labelOf={(id) => tiers.data!.find((x) => x.id === id)?.name ?? ''} />
+        <ChipPicker options={tiers.map((x) => String(x.level))} value={level ? String(level) : null} onChange={(l) => setLevel(Number(l))} labelOf={(l) => tiers.find((x) => String(x.level) === l)?.name ?? ''} />
+        <Muted>{t('quote.tierLaterNote')}</Muted>
         <ErrorText>{error}</ErrorText>
-        <BigButton label={t('quote.make')} icon="document-text" busy={busy} disabled={!tierId} onPress={() => newVersion({ tier_id: tierId })} />
+        <BigButton label={t('quote.make')} icon="document-text" busy={busy} disabled={!level} onPress={() => newVersion({ tier_level: level })} />
       </Card>
     );
   }
@@ -54,13 +56,19 @@ export function QuoteSection({ project, onProjectChanged }: { project: Project; 
   return (
     <>
       {latest.status === 'draft' ? (
-        <QuoteBuilder key={latest.id} quote={latest} tiers={tiers.data} onChanged={() => void quotes.reload()} />
+        <QuoteBuilder key={latest.id} quote={latest} catalog={catalog.data} onChanged={() => void quotes.reload()} />
       ) : (
         <>
           {latest.status === 'changes_requested' && (
             <Card>
               <Title>{t('quote.customerAsked')}</Title>
-              <Muted>{latest.customer_note}</Muted>
+              {latest.customer_note && <Muted>{latest.customer_note}</Muted>}
+              {latest.customer_choices?.map((c, i) => (
+                <Muted key={i}>{`• ${c.item}: ${c.add ? `${c.option} · ${t('quote.tierN', { n: c.tier })}` : t('quote.notNeeded')}`}</Muted>
+              ))}
+              {!!latest.customer_choices?.length && (
+                <BigButton label={t('quote.reviseWithChoices')} icon="checkmark-done" busy={busy} onPress={() => newVersion({ use_customer_choices: true })} />
+              )}
             </Card>
           )}
           {latest.status === 'accepted' && (
@@ -94,7 +102,7 @@ export function QuoteSection({ project, onProjectChanged }: { project: Project; 
                 ))}
               <BigButton label={t('quote.revise')} icon="create" busy={busy} onPress={() => newVersion({})} />
               <Muted>{t('quote.changeTier')}</Muted>
-              <ChipPicker options={tiers.data.map((x) => x.id)} value={null} onChange={(id) => newVersion({ tier_id: id })} labelOf={(id) => tiers.data!.find((x) => x.id === id)?.name ?? ''} />
+              <ChipPicker options={tiers.map((x) => String(x.level))} value={null} onChange={(l) => newVersion({ tier_level: Number(l) })} labelOf={(l) => tiers.find((x) => String(x.level) === l)?.name ?? ''} />
             </Card>
           )}
           <ErrorText>{error}</ErrorText>
