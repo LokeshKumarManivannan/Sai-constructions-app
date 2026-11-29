@@ -9,18 +9,12 @@ import { ChipPicker } from '@/ui/components';
 import { Text } from '@/ui/Text';
 import { colors, radius, space } from '@/ui/theme';
 
-import { qtyOf } from './plans';
+import { choose, qtyOf } from './plans';
 
-/** The pick for an option + tier, from the alternatives copied into the sent quote. */
-export function choose(p: Pick, option: string, tier: number): Pick {
-  const v = p.alternatives!.find((o) => o.name === option)!.variants[tier - 1];
-  return { ...p, option, tier, brand: v.brand, model: v.model, spec: v.spec, price_paise: v.price_paise, photo_file_id: v.photo_file_id, photo_link: v.photo_link, link: v.link, photo_url: v.photo_url };
-}
-
-/** What changed from the sent quote, as the choices the server expects. */
-export function diffChoices(sent: Pick[], mine: Pick[]): Choice[] {
+/** What the customer changed from their chosen tier's standard, as the choices the server expects. */
+export function diffChoices(base: Pick[], mine: Pick[]): Choice[] {
   const out: Choice[] = [];
-  for (const p of sent) {
+  for (const p of base) {
     const m = mine.find((x) => x.group === p.group && x.item === p.item);
     if (!m) out.push({ group: p.group, item: p.item, option: p.option, tier: p.tier, add: false });
     else if (m.option !== p.option || m.tier !== p.tier) out.push({ group: m.group, item: m.item, option: m.option, tier: m.tier, add: true });
@@ -28,11 +22,11 @@ export function diffChoices(sent: Pick[], mine: Pick[]): Choice[] {
   return out;
 }
 
-/** Customer: "Change" under an item opens the other options and tiers with photos and the price difference. */
+/** Customer: "Change" under an item shows its other options and tiers with photos and the price difference. */
 export function CustomerChooser({ p, d, onChange, onRemove }: { p: Pick; d: QuoteData; onChange: (p: Pick) => void; onRemove?: () => void }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  if (!p.alternatives?.length) return null;
+  if (!p.alternatives?.length || (!p.addon && !p.tiered)) return null;
   const opt = p.alternatives.find((o) => o.name === p.option) ?? p.alternatives[0];
   const qty = qtyOf(p, d);
   const extra = (price: number) => Math.round((p.addon ? price : price - p.standard_price_paise) * qty);
@@ -54,9 +48,7 @@ export function CustomerChooser({ p, d, onChange, onRemove }: { p: Pick; d: Quot
 
   return (
     <View style={{ gap: space.s, paddingTop: space.xs }}>
-      {p.alternatives.length > 1 && (
-        <ChipPicker options={p.alternatives.map((o) => o.name)} value={p.option} onChange={(o) => onChange(choose(p, o, p.tier))} labelOf={(o) => o} />
-      )}
+      {p.alternatives.length > 1 && <ChipPicker options={p.alternatives.map((o) => o.name)} value={p.option} onChange={(o) => onChange(choose(p, o, p.tier))} labelOf={(o) => o} />}
       {opt.variants.map((v) => {
         const on = v.tier === p.tier;
         const x = extra(v.price_paise);

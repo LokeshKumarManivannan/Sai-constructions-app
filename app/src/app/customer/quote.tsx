@@ -1,46 +1,47 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useMyProject } from '@/features/customer/useMyProject';
 import { CustomerChooser, diffChoices } from '@/features/quotes/CustomerChooser';
-import { quoteTotals } from '@/features/quotes/plans';
+import { applyTier, quoteTotals } from '@/features/quotes/plans';
 import { QuoteView } from '@/features/quotes/QuoteView';
 import { api } from '@/lib/api';
 import { formatINR } from '@/lib/money';
-import { useApi } from '@/lib/useApi';
 import { openUrl } from '@/lib/share';
+import { useApi } from '@/lib/useApi';
 import type { Agreement, Pick, Quote, QuoteData } from '@/lib/types';
 import { BigButton, Card, Empty, ErrorText, Field, Loading, Muted, Screen, Title } from '@/ui/components';
 import { Text } from '@/ui/Text';
 import { font } from '@/ui/theme';
 
-/** Customer reads the quote, can change options item by item and see the total move, then accepts or sends choices. */
+/** Customer: compare the three tiers, choose one, change only what they want, send. Then accept the final quote. */
 export default function CustomerQuote() {
   const { t } = useTranslation();
   const { project } = useMyProject();
   const quotes = useApi<Quote[]>(project ? `/projects/${project.id}/quotes` : null);
   const agreements = useApi<Agreement[]>(project ? `/projects/${project.id}/agreements` : null);
-  const agreement = agreements.data?.[0];
-  const [mode, setMode] = useState<'view' | 'customise' | 'accept' | 'changes'>('view');
   const [mine, setMine] = useState<QuoteData | null>(null);
+  const [mode, setMode] = useState<'view' | 'accept' | 'changes'>('view');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (!quotes.data) return <Loading />;
-  const [q, ...older] = quotes.data;
-  if (!q) return <Screen><Empty icon="document-text-outline">{t('quote.noneYet')}</Empty></Screen>;
+  const q = quotes.data?.[0];
+  useEffect(() => {
+    if (q && q.status === 'sent' && !q.data.final) setMine(q.data);
+  }, [q]);
 
-  const choices = mine ? diffChoices(q.data.picks, mine.picks) : [];
-  const myTotal = mine ? quoteTotals(mine).total : q.total_paise;
+  if (!quotes.data) return <Loading />;
+  if (!q) return <Screen><Empty icon="document-text-outline">{t('quote.noneYet')}</Empty></Screen>;
+  const older = quotes.data.slice(1);
+  const agreement = agreements.data?.[0];
 
   async function post(path: string, body?: object) {
     setBusy(true);
     setError(null);
     try {
-      await api(`/quotes/${q.id}/${path}`, { method: 'POST', body });
+      await api(`/quotes/${q!.id}/${path}`, { method: 'POST', body });
       setMode('view');
-      setMine(null);
       await quotes.reload();
     } catch (e) {
       setError((e as Error).message);
@@ -49,14 +50,45 @@ export default function CustomerQuote() {
     }
   }
 
-  const setPick = (p: Pick | null, orig: Pick) =>
-    setMine((m) => (m ? { ...m, picks: p ? m.picks.map((x) => (x.item === orig.item && x.group === orig.group ? p : x)) : m.picks.filter((x) => !(x.item === orig.item && x.group === orig.group)) } : m));
+  // choosing: the customer's working copy
+  if (q.status === 'sent' && !q.data.final && mine) {
+    const base = applyTier(q.data, mine.tier_level);
+    const choices = diffChoices(base.picks, mine.picks);
+    const total = quoteTotals(mine).total;
+    const setPick = (orig: Pick, p: Pick | null) =>
+      setMine({ ...mine, picks: p ? mine.picks.map((x) => (x.item === orig.item && x.group === orig.group ? p : x)) : mine.picks.filter((x) => !(x.item === orig.item && x.group === orig.group)) });
+    return (
+      <Screen>
+        <Card>
+          <Title>{t('quote.forYou')}</Title>
+          <Muted>{t('quote.chooseHint')}</Muted>
+        </Card>
+        <QuoteView
+          quote={q}
+          data={mine}
+          onPickTier={(lv) => setMine(applyTier(q.data, lv))}
+          controls={(p) => {
+            const orig = mine.picks.find((x) => x.item === p.item && x.group === p.group) ?? p;
+            return <CustomerChooser p={p} d={mine} onChange={(np) => setPick(orig, np)} onRemove={p.addon ? () => setPick(orig, null) : undefined} />;
+          }}
+        />
+        <Card>
+          <Title>{t('quote.yourChoice', { tier: mine.tier_name })}</Title>
+          <Text style={{ fontSize: font.big, fontWeight: '800' }}>{formatINR(total)}</Text>
+          <Muted>{choices.length ? t('quote.nChanges', { n: choices.length }) : t('quote.noChangeYet')}</Muted>
+          <Field label={t('quote.noteOptional')} value={note} onChangeText={setNote} multiline />
+          <ErrorText>{error}</ErrorText>
+          <BigButton label={t('quote.sendChoice')} icon="paper-plane" busy={busy} onPress={() => post('changes', { tier_level: mine.tier_level, choices, note: note.trim() })} />
+        </Card>
+      </Screen>
+    );
+  }
 
   return (
     <Screen>
-      {q.status === 'sent' && mode !== 'customise' && (
+      {q.status === 'sent' && q.data.final && (
         <Card>
-          <Title>{t('quote.forYou')}</Title>
+          <Title>{t('quote.finalReady')}</Title>
           {mode === 'accept' ? (
             <>
               <Muted>{t('quote.acceptSure', { amount: formatINR(q.total_paise) })}</Muted>
@@ -71,35 +103,21 @@ export default function CustomerQuote() {
             </>
           ) : (
             <>
-              <Muted>{t('quote.readFirst')}</Muted>
+              <Muted>{t('quote.finalHint')}</Muted>
               <BigButton label={t('quote.accept')} icon="checkmark-circle" onPress={() => setMode('accept')} />
-              <BigButton label={t('quote.customise')} icon="options" variant="secondary" onPress={() => { setMine(q.data); setMode('customise'); }} />
               <BigButton label={t('quote.askChanges')} icon="chatbox-ellipses" variant="secondary" onPress={() => setMode('changes')} />
             </>
           )}
           <ErrorText>{error}</ErrorText>
         </Card>
       )}
-
-      {mode === 'customise' && mine && (
-        <Card>
-          <Title>{t('quote.customiseTitle')}</Title>
-          <Muted>{t('quote.customiseHint')}</Muted>
-          <Text style={{ fontSize: font.big, fontWeight: '800' }}>{formatINR(myTotal)}</Text>
-          <Muted>{myTotal === q.total_paise ? t('quote.noChangeYet') : t('quote.wasTotal', { amount: formatINR(q.total_paise), n: choices.length })}</Muted>
-          <Field label={t('quote.noteOptional')} value={note} onChangeText={setNote} multiline />
-          <ErrorText>{error}</ErrorText>
-          <BigButton label={t('quote.sendChoices')} icon="paper-plane" busy={busy} disabled={!choices.length} onPress={() => post('changes', { note: note.trim(), choices })} />
-          <BigButton label={t('common.cancel')} variant="secondary" onPress={() => { setMine(null); setMode('view'); }} />
-        </Card>
-      )}
-
       {q.status === 'changes_requested' && (
         <Card>
-          <Title>{t('quote.youAsked')}</Title>
-          {q.customer_note && <Muted>{q.customer_note}</Muted>}
+          <Title>{t('quote.youSent')}</Title>
+          {q.customer_tier && <Muted>{t('quote.customerTier', { tier: q.data.tier_names?.[String(q.customer_tier)] })}</Muted>}
           {q.customer_choices?.map((c, i) => <Muted key={i}>{`• ${c.item}: ${c.add ? `${c.option} · ${t('quote.tierN', { n: c.tier })}` : t('quote.notNeeded')}`}</Muted>)}
-          <Muted>{t('quote.ownerWillRevise')}</Muted>
+          {q.customer_note && <Muted>{`“${q.customer_note}”`}</Muted>}
+          <Muted>{t('quote.ownerWillFinalise')}</Muted>
         </Card>
       )}
       {q.status === 'accepted' && (
@@ -116,20 +134,7 @@ export default function CustomerQuote() {
           )}
         </Card>
       )}
-
-      {mode === 'customise' && mine ? (
-        <QuoteView
-          quote={q}
-          data={mine}
-          controls={(p) => {
-            const orig = q.data.picks.find((x) => x.item === p.item && x.group === p.group) ?? p;
-            return <CustomerChooser p={p} d={mine} onChange={(np) => setPick(np, orig)} onRemove={p.addon ? () => setPick(null, orig) : undefined} />;
-          }}
-        />
-      ) : (
-        <QuoteView quote={q} />
-      )}
-
+      <QuoteView quote={q} />
       {older.length > 0 && (
         <Card>
           <Title>{t('quote.olderVersions')}</Title>

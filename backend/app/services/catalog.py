@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.models import CatalogItem, CatalogOption, CatalogVariant, QuoteTier
 from app.schemas.quotes import CatalogOut, ExtraLine, ItemIn, ItemOut, OptionIn, OptionOut, TierOut, VariantIn, VariantOut
 from app.config import settings
-from app.services.catalog_seed import CATALOG, NOT_INCLUDED, TIERS, art
+from app.services.catalog_seed import CATALOG, NOT_INCLUDED, TIERS, art, tiered
 from app.services.files import signed_url
 
 PERS = {"sqft": "per sq.ft built-up", "bathroom": "per bathroom", "bedroom": "per bedroom", "kitchen": "per kitchen",
@@ -40,11 +40,11 @@ def ensure_seeded(db: Session) -> None:
     if db.scalar(select(func.count()).select_from(QuoteTier)):
         return
     for t in TIERS:
-        db.add(QuoteTier(level=t["level"], name=t["name"], rate_per_sqft_paise=t["rate"] * 100, note=t["note"], extras=NOT_INCLUDED))
+        db.add(QuoteTier(level=t["level"], name=t["name"], premium_per_sqft_paise=t["premium"] * 100, note=t["note"], extras=NOT_INCLUDED))
     items = []
     for gi, (grp, rows) in enumerate(CATALOG):
         for si, it in enumerate(rows):
-            items.append(ItemIn(group=grp, name=it["name"], per=it["per"], addon=it["addon"], note=it["note"],
+            items.append(ItemIn(group=grp, name=it["name"], per=it["per"], addon=it["addon"], tiered=tiered(it["name"]), note=it["note"],
                                 standard={str(k): v for k, v in it["standard"].items()},
                                 options=[OptionIn(name=on, variants=[VariantIn(tier=i + 1, brand=x["brand"], model=x["model"], spec=x["spec"], price_paise=x["price"] * 100, photo_link=art(it["name"], on))
                                                                      for i, x in enumerate(vs)]) for on, vs in it["options"].items()]))
@@ -67,7 +67,7 @@ def read(db: Session) -> CatalogOut:
     by_item: dict[uuid.UUID, list] = {}
     for o in opts:
         by_item.setdefault(o.item_id, []).append(OptionOut(name=o.name, variants=by_opt.get(o.id, [])))
-    out = [ItemOut(id=i.id, group=i.grp, name=i.name, per=i.per, addon=i.addon, note=i.note, standard=i.standard, options=by_item.get(i.id, []))
+    out = [ItemOut(id=i.id, group=i.grp, name=i.name, per=i.per, addon=i.addon, tiered=i.tiered, note=i.note, standard=i.standard, options=by_item.get(i.id, []))
            for i in items]
     groups = list(dict.fromkeys(i.group for i in out))
     return CatalogOut(tiers=tiers, groups=groups, items=out)
@@ -100,7 +100,7 @@ def save_item(db: Session, it: ItemIn, item_id: uuid.UUID | None = None) -> Cata
     else:
         row = db.get(CatalogItem, item_id)
         row.grp, row.grp_seq, row.name = it.group, grp_seq, it.name
-    row.per, row.addon, row.note, row.standard = it.per, it.addon, it.note, _standard(it)
+    row.per, row.addon, row.tiered, row.note, row.standard = it.per, it.addon, it.tiered, it.note, _standard(it)
     db.flush()
     _write_options(db, row.id, it)
     return row
@@ -117,7 +117,7 @@ def replace_items(db: Session, items: list[ItemIn]) -> None:
             row = CatalogItem(grp=it.group, name=it.name)
             db.add(row)
         row.grp_seq, row.seq = groups.index(it.group), si
-        row.per, row.addon, row.note, row.standard = it.per, it.addon, it.note, _standard(it)
+        row.per, row.addon, row.tiered, row.note, row.standard = it.per, it.addon, it.tiered, it.note, _standard(it)
         db.flush()
         _write_options(db, row.id, it)
         keep.add(row.id)
@@ -128,7 +128,7 @@ def replace_items(db: Session, items: list[ItemIn]) -> None:
 
 # ---------- spreadsheet ----------
 COLS = ["Group", "Item", "Per", "Add-on (yes/no)", "Option", "Tier", "Standard in this tier (yes/no)",
-        "Brand", "Model", "Details", "Price ₹ per unit", "Photo link", "Product link", "Item note"]
+        "Brand", "Model", "Details", "Price ₹ per unit", "Photo link", "Product link", "Item note", "Customer can choose (yes/no)"]
 PER_BY_LABEL = {v: k for k, v in PERS.items()} | {k: k for k in PERS}
 
 
@@ -143,19 +143,19 @@ def export_xlsx(db: Session) -> bytes:
             for v in o.variants:
                 ws.append([it.group, it.name, PERS[it.per], "yes" if it.addon else "no", o.name, v.tier,
                            "yes" if it.standard.get(str(v.tier)) == o.name else "no", v.brand, v.model, v.spec,
-                           v.price_paise / 100, v.photo_link or "", v.link or "", it.note])
+                           v.price_paise / 100, v.photo_link or "", v.link or "", it.note, "yes" if it.tiered else "no"])
     head = Font(bold=True, color="FFFFFF")
     fill = PatternFill("solid", fgColor="111111")
     for c in ws[1]:
         c.font, c.fill, c.alignment = head, fill, Alignment(wrap_text=True, vertical="top")
-    for col, w in zip("ABCDEFGHIJKLMN", [22, 30, 18, 10, 24, 6, 12, 28, 30, 40, 12, 30, 30, 30]):
+    for col, w in zip("ABCDEFGHIJKLMNO", [22, 30, 18, 10, 24, 6, 12, 28, 30, 40, 12, 30, 30, 30, 12]):
         ws.column_dimensions[col].width = w
     ws.freeze_panes = "C2"
 
     t = wb.create_sheet("Tiers")
-    t.append(["Tier", "Name", "Rate ₹ per sq.ft", "Note"])
+    t.append(["Tier", "Name", "Added ₹ per sq.ft", "Note"])
     for x in cat.tiers:
-        t.append([x.level, x.name, x.rate_per_sqft_paise / 100, x.note])
+        t.append([x.level, x.name, x.premium_per_sqft_paise / 100, x.note])
     n = wb.create_sheet("Not included")
     n.append(["What", "Note", "Rate ₹ (optional)", "Per"])
     for e in (cat.tiers[0].extras if cat.tiers else []):
@@ -167,6 +167,8 @@ def export_xlsx(db: Session) -> bytes:
         "Standard in this tier = yes: this option is in the per sq.ft rate for that tier. One per item and tier.",
         "Price: per unit. For standard items only the difference between choices is charged.",
         "Add-on = yes: not in the per sq.ft rate; its full price is added when the customer wants it.",
+        "Customer can choose = no: the same in every tier (cement, steel…); the customer sees it but cannot change it.",
+        "Tiers sheet: how much each tier adds per sq.ft to the project's floor rates (Tier 1: 0).",
         "Photo link: a picture on the web (right-click the image > Copy image address). Product link: the product page.",
         "Rows with the same Group + Item update that item; items missing from the sheet are removed.",
     ]:
@@ -201,13 +203,14 @@ def parse_xlsx(data: bytes) -> tuple[list[ItemIn], list[dict], list[ExtraLine] |
         raise ImportError_(["sheet 'Catalog' not found"])
     problems: list[str] = []
     rows = list(wb["Catalog"].iter_rows(values_only=True))
-    if not rows or [str(c or "").strip() for c in rows[0][: len(COLS)]] != COLS:
+    head = [str(c or "").strip() for c in rows[0]] if rows else []
+    if head[: len(COLS)] != COLS and head[: len(COLS) - 1] != COLS[:-1]:
         raise ImportError_(["the first row of 'Catalog' must be the column names from the downloaded sheet"])
     items: dict[tuple, dict] = {}
     for n, r in enumerate(rows[1:], start=2):
         r = list(r) + [None] * len(COLS)
-        grp, name, per, addon, opt, tier, std, brand, model, spec, price, plink, link, note = [r[i] for i in range(14)]
-        if not any(x not in (None, "") for x in r[:14]):
+        grp, name, per, addon, opt, tier, std, brand, model, spec, price, plink, link, note, choose = [r[i] for i in range(15)]
+        if not any(x not in (None, "") for x in r[:15]):
             continue
         where = f"row {n}"
         grp, name, opt = (str(x or "").strip() for x in (grp, name, opt))
@@ -226,6 +229,7 @@ def parse_xlsx(data: bytes) -> tuple[list[ItemIn], list[dict], list[ExtraLine] |
             continue
         p = _money(price, where, problems)
         it = items.setdefault((grp, name), {"group": grp, "name": name, "per": per_key, "addon": _yes(addon), "note": str(note or "").strip(),
+                                            "tiered": choose in (None, "") or _yes(choose),
                                             "standard": {}, "options": {}})
         o = it["options"].setdefault(opt, {})
         if tier in o:
@@ -252,7 +256,7 @@ def parse_xlsx(data: bytes) -> tuple[list[ItemIn], list[dict], list[ExtraLine] |
             if not r or r[0] in (None, ""):
                 continue
             rate = _money(r[2], f"Tiers row {n}", problems)
-            tiers.append({"level": int(r[0]), "name": str(r[1] or f"Tier {r[0]}"), "rate": rate or 0, "note": str(r[3] or "") if len(r) > 3 else ""})
+            tiers.append({"level": int(r[0]), "name": str(r[1] or f"Tier {r[0]}"), "premium": rate or 0, "note": str(r[3] or "") if len(r) > 3 else ""})
     extras = None
     if "Not included" in wb.sheetnames:
         extras = []

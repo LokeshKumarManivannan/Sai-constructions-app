@@ -1,14 +1,16 @@
 """Agreement from the accepted quote: prepare PDF -> send -> verify page; customer sees it."""
 
 from tests.helpers import setup_project
-from tests.test_quotes import AREAS, PLAN, _plan_rows
+from tests.test_quotes import _draft
 
 
 def _accepted(client, owner):
+    """A final quote sent and waiting for acceptance."""
     p, cust = setup_project(client, owner, milestones=())
-    q = client.post(f"/projects/{p['id']}/quotes", json={"tier_level": 1}, headers=owner).json()
-    q = client.put(f"/quotes/{q['id']}", json=q["data"] | {"plan": PLAN, "areas": AREAS}, headers=owner).json()
-    q = client.put(f"/quotes/{q['id']}", json=q["data"] | {"payment": _plan_rows(q["total_paise"])}, headers=owner).json()
+    q = _draft(client, owner, p)
+    client.post(f"/quotes/{q['id']}/send", headers=owner)
+    client.post(f"/quotes/{q['id']}/changes", json={"tier_level": 1}, headers=cust)
+    q = client.post(f"/projects/{p['id']}/quotes", json={"use_customer_choices": True}, headers=owner).json()
     client.post(f"/quotes/{q['id']}/send", headers=owner)
     return p, cust, q
 

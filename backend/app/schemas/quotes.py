@@ -62,6 +62,7 @@ class ItemIn(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     per: Per
     addon: bool = False
+    tiered: bool = True  # False: same in every tier, the customer does not choose it (cement, steel…)
     note: str = Field(default="", max_length=600)
     standard: dict[str, str] = {}  # {"1": option name, …}; missing tiers use the first option
     options: list[OptionIn] = Field(min_length=1)
@@ -81,6 +82,7 @@ class ItemOut(BaseModel):
     name: str
     per: Per
     addon: bool
+    tiered: bool = True
     note: str
     standard: dict[str, str]
     options: list[OptionOut]
@@ -97,7 +99,7 @@ class ExtraLine(BaseModel):
 
 class TierIn(BaseModel):
     name: str = Field(min_length=1, max_length=80)
-    rate_per_sqft_paise: int = Field(ge=0)
+    premium_per_sqft_paise: int = Field(default=0, ge=0)  # added to the project's floor rates (Tier 2 +₹400, Tier 3 +₹800)
     note: str = ""
     extras: list[ExtraLine] = []
 
@@ -132,6 +134,7 @@ class AreaLine(BaseModel):
     wid_ft: float = Field(default=0, ge=0)
     wid_in: float = Field(default=0, ge=0, lt=12)
     sqft: int = Field(default=0, ge=0)
+    rate_paise: int = Field(default=0, ge=0)  # this project's rate per sq.ft for this floor (Tier 1)
 
 
 class Pick(BaseModel):
@@ -142,6 +145,8 @@ class Pick(BaseModel):
     item: str
     per: Per
     addon: bool = False
+    tiered: bool = True
+    standard_by_tier: dict[str, str] = {}  # {"1": option, "2": option, "3": option}
     qty: float = Field(default=1, ge=0)
     qty_manual: bool = False  # owner typed the quantity; otherwise it follows the plan
     option: str
@@ -179,7 +184,7 @@ class PayRow(BaseModel):
 
 
 class PaymentPlan(BaseModel):
-    kind: Literal["stages", "every_days", "custom"] = "stages"
+    kind: Literal["stages", "monthly", "every_days", "custom"] = "stages"  # stages | monthly (the other two: older quotes)
     every_days: int | None = Field(default=None, ge=1, le=120)
     advance_percent: float | None = Field(default=None, ge=0, le=100)
     count: int | None = Field(default=None, ge=1, le=60)
@@ -187,9 +192,13 @@ class PaymentPlan(BaseModel):
 
 
 class QuoteData(BaseModel):
-    tier_level: int = Field(default=1, ge=1, le=3)
+    tier_level: int = Field(default=1, ge=1, le=3)  # the tier being shown / chosen by the customer
     tier_name: str = ""
-    rate_per_sqft_paise: int = Field(default=0, ge=0)
+    tier_names: dict[str, str] = {}
+    premiums: dict[str, int] = {}  # {"1": 0, "2": 40000, "3": 80000} paise per sq.ft on top of the floor rates
+    final: bool = False  # the finalised quote, made from the customer's choices; only this one can be accepted
+    rate_defaults: dict[str, int] = {}  # floor label -> rate, from this owner's last quote
+    rate_per_sqft_paise: int = Field(default=0, ge=0)  # older quotes: one rate for all floors
     plan: Plan = Plan()
     areas: list[AreaLine] = []
     picks: list[Pick] = []
@@ -205,8 +214,7 @@ class QuoteData(BaseModel):
 
 
 class QuoteCreate(BaseModel):
-    tier_level: int | None = Field(default=None, ge=1, le=3)  # None = copy the latest version
-    use_customer_choices: bool = False  # revise with what the customer chose in the app
+    use_customer_choices: bool = False  # make the final quote from what the customer chose in the app
 
 
 class Choice(BaseModel):
@@ -218,9 +226,10 @@ class Choice(BaseModel):
 
 
 class ChangesIn(BaseModel):
-    """Customer asks for changes: a note, their own choices, or both."""
+    """Customer sends their tier, their own choices and/or a note."""
 
     note: str = Field(default="", max_length=1000)
+    tier_level: int | None = Field(default=None, ge=1, le=3)
     choices: list[Choice] = []
 
 
@@ -241,4 +250,6 @@ class QuoteOut(ORM):
     decided_at: datetime | None
     customer_note: str | None
     customer_choices: list[Choice] | None = None
+    customer_tier: int | None = None
+    tier_totals: dict[str, int] = {}  # total for each tier with its standard choices (for comparing)
     created_at: datetime

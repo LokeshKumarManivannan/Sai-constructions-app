@@ -12,6 +12,7 @@ import { colors, font, radius, space } from '@/ui/theme';
 
 import { phaseDates, pickAmount, qtyOf, quoteTotals, sqft } from './plans';
 
+
 const TONE: Record<QuoteStatus, Tone> = { draft: 'neutral', sent: 'warn', changes_requested: 'bad', accepted: 'good', superseded: 'neutral' };
 const ftIn = (ft: number, inch: number) => `${ft}'${inch ? `${inch}"` : ''}`;
 const dims = (a: AreaLine) => (a.len_ft || a.wid_ft ? `${ftIn(a.len_ft, a.len_in)} × ${ftIn(a.wid_ft, a.wid_in)}` : '');
@@ -33,7 +34,7 @@ export function PickRow({ p, d, right }: { p: Pick; d: QuoteData; right?: React.
   const { t } = useTranslation();
   const amt = pickAmount(p, d);
   const qty = qtyOf(p, d);
-  const label = p.addon ? formatINR(amt) : amt === 0 ? t('quote.inc') : amt > 0 ? `+ ${formatINR(amt)}` : `− ${formatINR(-amt)}`;
+  const label = p.addon ? formatINR(amt) : !p.tiered ? t('quote.standardAll') : amt === 0 ? t('quote.inc') : amt > 0 ? `+ ${formatINR(amt)}` : `− ${formatINR(-amt)}`;
   return (
     <View style={{ flexDirection: 'row', gap: space.s, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.border }}>
       {p.photo_url ? (
@@ -68,8 +69,38 @@ export function PickRow({ p, d, right }: { p: Pick; d: QuoteData; right?: React.
   );
 }
 
-/** The quote as the customer reads it: price, what is included (with photos and links), timeline, payment plan. */
-export function QuoteView({ quote, data: draft, controls }: { quote: Quote; data?: QuoteData; controls?: (p: Pick) => React.ReactNode }) {
+/** The three tiers side by side with their totals; tap one to see what it includes. */
+function TierCompare({ d, totals, onPick, chosen }: { d: QuoteData; totals: Record<string, number>; onPick?: (level: number) => void; chosen?: number | null }) {
+  const { t } = useTranslation();
+  return (
+    <View style={{ gap: space.s }}>
+      {[1, 2, 3].map((lv) => {
+        const on = lv === d.tier_level;
+        const prem = d.premiums?.[String(lv)] ?? 0;
+        return (
+          <Pressable
+            key={lv}
+            disabled={!onPick}
+            onPress={() => onPick?.(lv)}
+            style={{ borderRadius: radius.card, padding: space.m, backgroundColor: colors.card, borderWidth: on ? 2 : 1, borderColor: on ? colors.ink : colors.border, gap: 2 }}
+          >
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text style={{ fontWeight: '700', fontSize: font.body }}>{d.tier_names?.[String(lv)] ?? `Tier ${lv}`}</Text>
+              {on && <Ionicons name="checkmark-circle" size={22} color={colors.ink} />}
+            </View>
+            <Text style={{ fontSize: font.title, fontWeight: '800' }}>{formatINR(totals[String(lv)] ?? 0)}</Text>
+            <Text style={{ color: colors.muted, fontSize: 13 }}>
+              {chosen === lv ? t('quote.youChoseThis') : prem ? t('quote.tierAdds', { amount: formatINR(prem) }) : t('quote.tierBase')}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** The quote as the customer reads it: tiers, price, what is included (with photos and links), timeline, payment plan. */
+export function QuoteView({ quote, data: draft, controls, onPickTier }: { quote: Quote; data?: QuoteData; controls?: (p: Pick) => React.ReactNode; onPickTier?: (level: number) => void }) {
   const { t } = useTranslation();
   const d = draft ?? quote.data;
   const tot = quoteTotals(d);
@@ -78,12 +109,15 @@ export function QuoteView({ quote, data: draft, controls }: { quote: Quote; data
   const groups = [...new Set(d.picks.filter((p) => !p.addon).map((p) => p.group))];
   const addons = d.picks.filter((p) => p.addon);
   const pl = d.plan;
+  const prem = d.premiums?.[String(d.tier_level)] ?? 0;
+  const perFloor = d.areas.some((a) => a.rate_paise);
+  const showTiers = !d.final && Object.keys(d.premiums ?? {}).length > 0;
 
   return (
     <View style={{ gap: space.m }}>
       <Card>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Muted>{t('quote.versionOf', { v: quote.version, tier: d.tier_name })}</Muted>
+          <Muted>{d.final ? t('quote.finalOf', { v: quote.version, tier: d.tier_name }) : t('quote.versionOf', { v: quote.version, tier: d.tier_name })}</Muted>
           <StatusChip label={t(`quote.st_${quote.status}`)} tone={TONE[quote.status]} />
         </View>
         <Text style={{ fontSize: font.big, fontWeight: '800' }}>{formatINR(tot.total)}</Text>
@@ -91,10 +125,29 @@ export function QuoteView({ quote, data: draft, controls }: { quote: Quote; data
         {quote.sent_at && <Muted>{t('quote.sentOn', { date: showDate(quote.sent_at.slice(0, 10)), days: d.valid_days })}</Muted>}
       </Card>
 
-      <SectionTitle icon="calculator-outline">{t('quote.price')}</SectionTitle>
+      {showTiers && (
+        <>
+          <SectionTitle icon="layers-outline">{t('quote.chooseTier')}</SectionTitle>
+          <Muted>{onPickTier ? t('quote.tapTier') : t('quote.tiersCompare')}</Muted>
+          <TierCompare d={d} totals={tot.tiers} onPick={onPickTier} chosen={quote.customer_tier} />
+        </>
+      )}
+
+      <SectionTitle icon="calculator-outline">{t('quote.priceFor', { tier: d.tier_name })}</SectionTitle>
       <Card>
-        {d.areas.map((a, i) => <Line key={i} label={a.label} sub={dims(a)} value={`${sqft(a)} ${t('quote.sqft')}`} />)}
-        <Line label={t('quote.builtUp', { sqft: tot.built })} sub={t('quote.atRate', { rate: formatINR(d.rate_per_sqft_paise), tier: d.tier_name })} value={formatINR(tot.area)} />
+        {d.areas.map((a, i) => (
+          <Line
+            key={i}
+            label={a.label}
+            sub={[dims(a), perFloor ? `${sqft(a)} ${t('quote.sqft')} × ${formatINR(a.rate_paise + prem)}` : ''].filter(Boolean).join(' · ')}
+            value={perFloor ? formatINR(sqft(a) * (a.rate_paise + prem)) : `${sqft(a)} ${t('quote.sqft')}`}
+          />
+        ))}
+        <Line
+          label={t('quote.builtUp', { sqft: tot.built })}
+          sub={perFloor ? (prem ? t('quote.floorPlusTier', { amount: formatINR(prem) }) : t('quote.floorRates')) : t('quote.atRate', { rate: formatINR(d.rate_per_sqft_paise), tier: d.tier_name })}
+          value={formatINR(tot.area)}
+        />
         {tot.changes !== 0 && <Line label={t('quote.changesLine')} sub={t('quote.changesSub')} value={(tot.changes > 0 ? '+ ' : '− ') + formatINR(Math.abs(tot.changes))} />}
         {tot.addons > 0 && <Line label={t('quote.addonsLine')} value={formatINR(tot.addons)} />}
         {d.fixed.map((f, i) => <Line key={i} label={f.label} sub={f.note} value={formatINR(f.amount_paise)} />)}
@@ -102,7 +155,7 @@ export function QuoteView({ quote, data: draft, controls }: { quote: Quote; data
         <Line label={t('quote.total')} value={formatINR(tot.total)} strong />
       </Card>
 
-      <SectionTitle icon="list">{t('quote.included')}</SectionTitle>
+      <SectionTitle icon="list">{t('quote.includedIn', { tier: d.tier_name })}</SectionTitle>
       <Muted>{t('quote.includedNote')}</Muted>
       {groups.map((g) => (
         <Card key={g}>
@@ -113,7 +166,7 @@ export function QuoteView({ quote, data: draft, controls }: { quote: Quote; data
 
       {addons.length > 0 && (
         <>
-          <SectionTitle icon="add-circle-outline">{t('quote.addons')}</SectionTitle>
+          <SectionTitle icon="add-circle-outline">{t('quote.siteExtras')}</SectionTitle>
           <Card>{addons.map((p, i) => <PickRow key={i} p={p} d={d} right={controls?.(p)} />)}</Card>
         </>
       )}
@@ -150,12 +203,12 @@ export function QuoteView({ quote, data: draft, controls }: { quote: Quote; data
         </>
       )}
 
-      {d.payment.rows.length > 0 && (
+      {tot.rows.length > 0 && (
         <>
           <SectionTitle icon="wallet-outline">{t('quote.paymentPlan')}</SectionTitle>
           <Card>
-            {d.payment.kind === 'every_days' && d.payment.every_days && <Muted>{t(d.payment.every_days === 30 ? 'quote.monthlyNote' : 'quote.everyNote', { n: d.payment.every_days })}</Muted>}
-            {d.payment.rows.map((r, i) => (
+            {!d.final && <Muted>{t('quote.planFollowsTier')}</Muted>}
+            {tot.rows.map((r, i) => (
               <Line key={i} label={r.percent != null ? `${r.label} · ${r.percent}%` : r.label} sub={[r.when, r.due_date ? showDate(r.due_date) : ''].filter(Boolean).join(' · ')} value={formatINR(r.amount_paise)} />
             ))}
           </Card>

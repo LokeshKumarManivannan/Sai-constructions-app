@@ -1,21 +1,23 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { api } from '@/lib/api';
 import { formatINR } from '@/lib/money';
-import type { Catalog, CatalogItem, PayRow, Pick, Quote, QuoteData } from '@/lib/types';
+import type { AreaLine, Catalog, PayRow, Pick, Quote, QuoteData } from '@/lib/types';
 import { BigButton, Card, ChipPicker, ErrorText, Field, Muted, Title } from '@/ui/components';
 import { DateField } from '@/ui/DateField';
 import { Text } from '@/ui/Text';
 import { colors, font, radius, space } from '@/ui/theme';
 
 import { MoneyField, NumField } from './fields';
-import { DEFAULT_PHASES, defaultQty, everyDaysPlan, makePick, quoteTotals, refreshPlan, sqft, stagePlan, STAGE_PRESET } from './plans';
+import { applyTier, choose, DEFAULT_PHASES, defaultQty, quoteTotals, sqft } from './plans';
 import { PickRow, QuoteView } from './QuoteView';
+import { TierEditor } from './TierEditor';
 
-type PlanChoice = 'stages' | 'every15' | 'every30' | 'custom';
 const FLOOR_NAMES = ['Ground floor', 'First floor', 'Second floor', 'Third floor'];
+const STEPS = ['plan', 'floors', 'extras', 'tiers', 'timeline', 'payment', 'review'] as const;
+type Step = (typeof STEPS)[number];
 
 function Remove({ onPress, label }: { onPress: () => void; label?: string }) {
   const { t } = useTranslation();
@@ -26,66 +28,50 @@ function Remove({ onPress, label }: { onPress: () => void; label?: string }) {
   );
 }
 
-/** Option / tier / quantity controls for one item. */
-function PickControls({ it, p, d, onChange }: { it: CatalogItem; p: Pick; d: QuoteData; onChange: (p: Pick) => void }) {
+/** A site extra the owner adds (sump, borewell…): pick the size / type and quantity. */
+function AddonControls({ p, d, onChange }: { p: Pick; d: QuoteData; onChange: (p: Pick) => void }) {
   const { t } = useTranslation();
-  const level = d.tier_level;
-  const diff = (opt: string, tier: number) => {
-    const v = it.options.find((o) => o.name === opt)!.variants[tier - 1].price_paise;
-    return it.addon ? v : v - p.standard_price_paise;
-  };
-  const changed = !it.addon && (p.option !== p.standard_option || p.tier !== level);
+  const opt = p.alternatives?.find((o) => o.name === p.option) ?? p.alternatives?.[0];
+  if (!opt) return null;
   return (
     <View style={{ gap: space.xs, paddingTop: space.xs }}>
-      {it.options.length > 1 && (
-        <ChipPicker options={it.options.map((o) => o.name)} value={p.option} onChange={(o) => onChange(makePick(it, o, p.tier, level, p))} labelOf={(o) => o} />
-      )}
+      {p.alternatives!.length > 1 && <ChipPicker options={p.alternatives!.map((o) => o.name)} value={p.option} onChange={(o) => onChange(choose(p, o, p.tier))} labelOf={(o) => o} />}
       <ChipPicker
-        options={['1', '2', '3']}
+        options={opt.variants.map((v) => String(v.tier))}
         value={String(p.tier)}
-        onChange={(tr) => onChange(makePick(it, p.option, Number(tr), level, p))}
+        onChange={(tr) => onChange(choose(p, p.option, Number(tr)))}
         labelOf={(tr) => {
-          const x = diff(p.option, Number(tr));
-          return `${t('quote.tierN', { n: tr })}${it.addon ? ` ${formatINR(x)}` : x === 0 ? '' : ` ${x > 0 ? '+' : '−'}${formatINR(Math.abs(x))}`}`;
+          const v = opt.variants[Number(tr) - 1];
+          return `${v.model || v.brand} · ${formatINR(v.price_paise)}`;
         }}
       />
-      {it.per !== 'sqft' && it.per !== 'fixed' && (
+      {p.per !== 'fixed' && (
         <View style={{ flexDirection: 'row', gap: space.s, alignItems: 'flex-end' }}>
           <View style={{ width: 110 }}>
-            <NumField key={`${p.qty_manual}`} label={t('quote.qty', { per: t(`quote.unit_${it.per}`) })} value={p.qty_manual ? p.qty : 0} onChange={(n) => onChange({ ...p, qty: n, qty_manual: n > 0 })} />
+            <NumField key={`${p.qty_manual}`} label={t('quote.qty', { per: t(`quote.unit_${p.per}`) })} value={p.qty_manual ? p.qty : 0} onChange={(n) => onChange({ ...p, qty: n, qty_manual: n > 0 })} />
           </View>
-          <Muted>{p.qty_manual ? t('quote.qtyTyped') : t('quote.qtyFromPlan', { n: defaultQty(it.per, d) })}</Muted>
+          <Muted>{p.qty_manual ? t('quote.qtyTyped') : t('quote.qtyFromPlan', { n: defaultQty(p.per, d) })}</Muted>
         </View>
       )}
-      {changed && <Remove label={t('quote.backToStandard')} onPress={() => onChange(makePick(it, p.standard_option, level, level, p))} />}
     </View>
   );
 }
 
-/** Step-by-step draft quote: plan → area → tier → each group → add-ons → other → timeline → payment → review. */
+/** Owner: plan → floors and rates → site extras → the three tiers → timeline → payment → review and send.
+ *  The customer chooses the tier and the options; the owner sets the prices and what each tier includes. */
 export function QuoteBuilder({ quote, catalog, onChanged }: { quote: Quote; catalog: Catalog; onChanged: () => void }) {
   const { t } = useTranslation();
   const [d, setD] = useState<QuoteData>(quote.data);
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(quote.data.final ? STEPS.length - 1 : 0);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [installments, setInstallments] = useState({ advance: d.payment.advance_percent ?? 10, count: d.payment.count ?? 12 });
 
-  const groups = catalog.groups.filter((g) => catalog.items.some((i) => i.group === g && !i.addon));
-  const steps = ['plan', 'areas', 'tier', ...groups.map((g) => `g:${g}`), 'addons', 'other', 'timeline', 'payment', 'review'];
-  const key = steps[step];
-  const stepName = (k: string) => (k.startsWith('g:') ? k.slice(2) : t(`quote.step_${k}`));
-
+  const key: Step = STEPS[step];
   const set = (patch: Partial<QuoteData>) => setD((x) => ({ ...x, ...patch }));
   const tot = useMemo(() => quoteTotals(d), [d]);
   const pl = d.plan;
   const setPlan = (patch: Partial<typeof pl>) => set({ plan: { ...pl, ...patch } });
-
-  useEffect(() => {
-    if (d.payment.kind === 'custom' || !d.payment.rows.length) return;
-    const next = refreshPlan(d.payment, tot.total, d.start_date);
-    if (JSON.stringify(next.rows) !== JSON.stringify(d.payment.rows)) setD((x) => ({ ...x, payment: next }));
-  }, [tot.total, d.start_date]); // eslint-disable-line react-hooks/exhaustive-deps
+  const setArea = (i: number, patch: Partial<AreaLine>) => set({ areas: d.areas.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
 
   async function save(body: QuoteData = d): Promise<QuoteData | null> {
     setError(null);
@@ -102,25 +88,25 @@ export function QuoteBuilder({ quote, catalog, onChanged }: { quote: Quote; cata
   async function go(to: number) {
     setBusy('nav');
     let body = d;
-    // leaving the plan step: suggest a window count and one row per floor
+    // leaving the plan: suggest a window count and one row per floor with remembered rates
     if (key === 'plan') {
       if (!pl.windows) body = { ...body, plan: { ...pl, windows: pl.bedrooms * 2 + pl.kitchens + pl.floors * 2 } };
       if (!d.areas.length) {
         const rows = [...(pl.stilt ? ['Stilt / parking'] : []), ...FLOOR_NAMES.slice(0, pl.floors), ...(pl.floors > 1 ? ['Head room'] : [])];
-        body = { ...body, areas: rows.map((label) => ({ label, len_ft: 0, len_in: 0, wid_ft: 0, wid_in: 0, sqft: 0 })) };
+        const rate = (label: string) => d.rate_defaults?.[label] ?? d.rate_defaults?.['Ground floor'] ?? 0;
+        body = { ...body, areas: rows.map((label) => ({ label, len_ft: 0, len_in: 0, wid_ft: 0, wid_in: 0, sqft: 0, rate_paise: rate(label) })) };
       }
     }
     const ok = (await save(body)) !== null;
     setBusy(null);
-    if (ok) setStep(Math.max(0, Math.min(steps.length - 1, to)));
+    if (ok) setStep(Math.max(0, Math.min(STEPS.length - 1, to)));
   }
 
-  async function pickTier(level: number) {
-    if (level === d.tier_level) return;
-    setBusy('tier');
+  async function addAddon(itemId: string) {
+    setBusy('addon');
     if ((await save()) === null) return setBusy(null);
     try {
-      const q = await api<Quote>(`/quotes/${quote.id}/tier/${level}`, { method: 'POST' });
+      const q = await api<Quote>(`/quotes/${quote.id}/addons/${itemId}`, { method: 'POST' });
       setD(q.data);
     } catch (e) {
       setError((e as Error).message);
@@ -128,29 +114,6 @@ export function QuoteBuilder({ quote, catalog, onChanged }: { quote: Quote; cata
       setBusy(null);
     }
   }
-
-  const setPick = (it: CatalogItem, p: Pick | null) => {
-    const others = d.picks.filter((x) => !(x.item === it.name && x.group === it.group));
-    const idx = d.picks.findIndex((x) => x.item === it.name && x.group === it.group);
-    if (!p) return set({ picks: others });
-    const picks = [...d.picks];
-    if (idx >= 0) picks[idx] = p;
-    else picks.push(p);
-    set({ picks });
-  };
-  const pickFor = (it: CatalogItem) => d.picks.find((x) => x.item === it.name && x.group === it.group);
-
-  const choice: PlanChoice = d.payment.kind === 'every_days' ? (d.payment.every_days === 15 ? 'every15' : 'every30') : d.payment.kind === 'custom' ? 'custom' : 'stages';
-  function pickPlan(c: PlanChoice) {
-    if (c === 'stages') set({ payment: stagePlan(tot.total) });
-    else if (c === 'custom') set({ payment: { ...d.payment, kind: 'custom' } });
-    else set({ payment: everyDaysPlan(tot.total, d.start_date, c === 'every15' ? 15 : 30, installments.advance, installments.count) });
-  }
-  const setRow = (i: number, r: PayRow) => {
-    const rows = d.payment.rows.map((x, j) => (j === i ? r : x));
-    set({ payment: d.payment.kind === 'stages' ? refreshPlan({ ...d.payment, rows }, tot.total, d.start_date) : { ...d.payment, rows } });
-  };
-  const planOff = tot.planned - tot.total;
 
   async function send() {
     setBusy('send');
@@ -165,22 +128,27 @@ export function QuoteBuilder({ quote, catalog, onChanged }: { quote: Quote; cata
     }
   }
 
+  const setPick = (orig: Pick, p: Pick | null) =>
+    set({ picks: p ? d.picks.map((x) => (x.item === orig.item && x.group === orig.group ? p : x)) : d.picks.filter((x) => !(x.item === orig.item && x.group === orig.group)) });
+  const setStage = (i: number, r: PayRow) => set({ payment: { ...d.payment, rows: d.payment.rows.map((x, j) => (j === i ? r : x)) } });
+  const pct = d.payment.rows.reduce((s, r) => s + (r.percent ?? 0), 0);
+
   return (
     <>
       <Card>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Muted>{t('quote.stepOf', { n: step + 1, total: steps.length, v: quote.version })}</Muted>
+          <Muted>{t(d.final ? 'quote.finalStepOf' : 'quote.stepOf', { n: step + 1, total: STEPS.length, v: quote.version })}</Muted>
           <Text style={{ fontWeight: '800', fontSize: font.title }}>{formatINR(tot.total)}</Text>
         </View>
-        <Title>{stepName(key)}</Title>
+        <Title>{t(`quote.s2_${key}`)}</Title>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-          {steps.map((s, i) => (
+          {STEPS.map((s, i) => (
             <Pressable
               key={s}
               onPress={() => void go(i)}
               style={{ paddingHorizontal: 10, height: 30, justifyContent: 'center', borderRadius: radius.pill, backgroundColor: i === step ? colors.ink : i < step ? colors.brandSoft : colors.bg }}
             >
-              <Text style={{ fontSize: 12, fontWeight: '600', color: i === step ? colors.brandText : colors.text }}>{`${i + 1}. ${stepName(s)}`}</Text>
+              <Text style={{ fontSize: 12, fontWeight: '600', color: i === step ? colors.brandText : colors.text }}>{`${i + 1}. ${t(`quote.s2_${s}`)}`}</Text>
             </Pressable>
           ))}
         </ScrollView>
@@ -193,7 +161,7 @@ export function QuoteBuilder({ quote, catalog, onChanged }: { quote: Quote; cata
             <View style={{ flex: 1 }}><NumField label={t('quote.plotLen')} value={pl.plot_len_ft} onChange={(n) => setPlan({ plot_len_ft: n })} /></View>
             <View style={{ flex: 1 }}><NumField label={t('quote.plotWid')} value={pl.plot_wid_ft} onChange={(n) => setPlan({ plot_wid_ft: n })} /></View>
           </View>
-          {pl.plot_len_ft > 0 && pl.plot_wid_ft > 0 && <Muted>{t('quote.plotArea', { sqft: Math.round(pl.plot_len_ft * pl.plot_wid_ft), ground: (pl.plot_len_ft * pl.plot_wid_ft / 2400).toFixed(2) })}</Muted>}
+          {pl.plot_len_ft > 0 && pl.plot_wid_ft > 0 && <Muted>{t('quote.plotArea', { sqft: Math.round(pl.plot_len_ft * pl.plot_wid_ft), ground: ((pl.plot_len_ft * pl.plot_wid_ft) / 2400).toFixed(2) })}</Muted>}
           <Muted>{t('quote.floorsQ')}</Muted>
           <ChipPicker options={['1', '2', '3', '4']} value={String(pl.floors)} onChange={(f) => setPlan({ floors: Number(f) })} labelOf={(f) => t(`quote.floors_${f}`)} />
           <ChipPicker options={['no', 'yes']} value={pl.stilt ? 'yes' : 'no'} onChange={(v) => setPlan({ stilt: v === 'yes' })} labelOf={(v) => (v === 'yes' ? t('quote.withStilt') : t('quote.noStilt'))} />
@@ -209,102 +177,78 @@ export function QuoteBuilder({ quote, catalog, onChanged }: { quote: Quote; cata
         </Card>
       )}
 
-      {key === 'areas' && (
+      {key === 'floors' && (
         <Card>
-          <Muted>{t('quote.areasHint')}</Muted>
+          <Muted>{t('quote.floorsHint')}</Muted>
           {d.areas.map((a, i) => (
             <View key={`${i}-${d.areas.length}`} style={{ gap: space.xs, paddingBottom: space.s, borderBottomWidth: 1, borderBottomColor: colors.border }}>
-              <Field label={t('quote.floor')} value={a.label} onChangeText={(v) => set({ areas: d.areas.map((x, j) => (j === i ? { ...x, label: v } : x)) })} />
+              <Field label={t('quote.floor')} value={a.label} onChangeText={(v) => setArea(i, { label: v })} />
               <View style={{ flexDirection: 'row', gap: space.xs }}>
                 {(['len_ft', 'len_in', 'wid_ft', 'wid_in'] as const).map((k) => (
                   <View key={k} style={{ flex: 1 }}>
-                    <NumField label={t(`quote.${k}`)} value={a[k]} onChange={(n) => set({ areas: d.areas.map((x, j) => (j === i ? { ...x, [k]: n } : x)) })} />
+                    <NumField label={t(`quote.${k}`)} value={a[k]} onChange={(n) => setArea(i, { [k]: n })} />
                   </View>
                 ))}
               </View>
+              <MoneyField label={t('quote.floorRate')} paise={a.rate_paise || null} onChange={(p) => setArea(i, { rate_paise: p ?? 0 })} />
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <Text style={{ fontWeight: '700' }}>{`${sqft(a)} ${t('quote.sqft')}`}</Text>
+                <Text style={{ fontWeight: '700' }}>{`${sqft(a)} ${t('quote.sqft')} · ${formatINR(sqft(a) * (a.rate_paise ?? 0))}`}</Text>
                 <Remove onPress={() => set({ areas: d.areas.filter((_, j) => j !== i) })} />
               </View>
             </View>
           ))}
-          <BigButton label={t('quote.addFloorRow')} icon="add" variant="secondary" onPress={() => set({ areas: [...d.areas, { label: '', len_ft: 0, len_in: 0, wid_ft: 0, wid_in: 0, sqft: 0 }] })} />
+          <BigButton label={t('quote.addFloorRow')} icon="add" variant="secondary" onPress={() => set({ areas: [...d.areas, { label: '', len_ft: 0, len_in: 0, wid_ft: 0, wid_in: 0, sqft: 0, rate_paise: d.areas[0]?.rate_paise ?? 0 }] })} />
+          {d.areas.length > 1 && d.areas[0].rate_paise > 0 && (
+            <BigButton label={t('quote.sameRateAll', { rate: formatINR(d.areas[0].rate_paise) })} icon="copy" variant="secondary" onPress={() => set({ areas: d.areas.map((a) => ({ ...a, rate_paise: d.areas[0].rate_paise })) })} />
+          )}
           <Text style={{ fontWeight: '800' }}>{t('quote.builtUp', { sqft: tot.built })}</Text>
-        </Card>
-      )}
-
-      {key === 'tier' &&
-        catalog.tiers.map((x) => {
-          const on = x.level === d.tier_level;
-          return (
-            <Pressable key={x.id} onPress={() => void pickTier(x.level)}>
-              <Card style={on ? { borderWidth: 2, borderColor: colors.ink } : undefined}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                  <Title>{x.name}</Title>
-                  {on && <Text style={{ fontWeight: '700', color: colors.good }}>{t('quote.chosen')}</Text>}
-                </View>
-                <Text style={{ fontWeight: '700' }}>{t('quote.perSqft', { amount: formatINR(x.rate_per_sqft_paise) })}</Text>
-                <Muted>{x.note}</Muted>
-                <Text style={{ fontSize: font.title, fontWeight: '800' }}>{`≈ ${formatINR(tot.built * x.rate_per_sqft_paise)}`}</Text>
-                <Muted>{t('quote.forArea', { sqft: tot.built })}</Muted>
-              </Card>
-            </Pressable>
-          );
-        })}
-      {key === 'tier' && <Muted>{t('quote.tierResetNote')}</Muted>}
-
-      {key.startsWith('g:') && (
-        <Card>
-          <Muted>{t('quote.groupHint', { tier: d.tier_name })}</Muted>
-          {catalog.items.filter((i) => i.group === key.slice(2) && !i.addon).map((it) => {
-            const p = pickFor(it);
-            if (!p) return <BigButton key={it.id} label={`${t('quote.add')} ${it.name}`} icon="add" variant="secondary" onPress={() => setPick(it, makePick(it, it.standard[String(d.tier_level)] ?? it.options[0].name, d.tier_level, d.tier_level))} />;
-            return <PickRow key={it.id} p={p} d={d} right={<PickControls it={it} p={p} d={d} onChange={(np) => setPick(it, np)} />} />;
-          })}
-        </Card>
-      )}
-
-      {key === 'addons' && (
-        <Card>
-          <Muted>{t('quote.addonsHint')}</Muted>
-          {catalog.items.filter((i) => i.addon).map((it) => {
-            const p = pickFor(it);
-            if (!p)
-              return (
-                <View key={it.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.border }}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ fontWeight: '600' }}>{it.name}</Text>
-                    <Text style={{ color: colors.muted, fontSize: 13 }}>{t('quote.from', { amount: formatINR(Math.min(...it.options.flatMap((o) => o.variants.map((v) => v.price_paise)))) })}</Text>
-                  </View>
-                  <Pressable onPress={() => setPick(it, makePick(it, it.options[0].name, d.tier_level, d.tier_level))} style={{ paddingHorizontal: 14, height: 36, justifyContent: 'center', borderRadius: radius.pill, backgroundColor: colors.ink }}>
-                    <Text style={{ color: colors.brandText, fontWeight: '600' }}>{t('quote.add')}</Text>
-                  </Pressable>
-                </View>
-              );
-            return (
-              <PickRow key={it.id} p={p} d={d} right={<><PickControls it={it} p={p} d={d} onChange={(np) => setPick(it, np)} /><Remove onPress={() => setPick(it, null)} /></>} />
-            );
-          })}
-        </Card>
-      )}
-
-      {key === 'other' && (
-        <Card>
-          <Muted>{t('quote.otherItemsHint')}</Muted>
-          {d.fixed.map((f, i) => (
-            <View key={`${i}-${d.fixed.length}`} style={{ gap: space.xs, paddingBottom: space.s, borderBottomWidth: 1, borderBottomColor: colors.border }}>
-              <Field label={t('quote.itemName')} value={f.label} onChangeText={(v) => set({ fixed: d.fixed.map((x, j) => (j === i ? { ...x, label: v } : x)) })} />
-              <MoneyField label={t('books.amount')} paise={f.amount_paise} onChange={(p) => set({ fixed: d.fixed.map((x, j) => (j === i ? { ...x, amount_paise: p ?? 0 } : x)) })} />
-              <Remove onPress={() => set({ fixed: d.fixed.filter((_, j) => j !== i) })} />
+          <Muted>{t('quote.tierPremiumsNote', { t2: formatINR(d.premiums?.['2'] ?? 0), t3: formatINR(d.premiums?.['3'] ?? 0) })}</Muted>
+          {[1, 2, 3].map((lv) => (
+            <View key={lv} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <Text>{d.tier_names?.[String(lv)] ?? `Tier ${lv}`}</Text>
+              <Text style={{ fontWeight: '700' }}>{formatINR(tot.tiers[String(lv)] ?? 0)}</Text>
             </View>
           ))}
-          <BigButton label={t('quote.addOther')} icon="add" variant="secondary" onPress={() => set({ fixed: [...d.fixed, { label: '', note: '', amount_paise: 0 }] })} />
-          <MoneyField label={t('quote.discount')} paise={d.discount_paise || null} onChange={(p) => set({ discount_paise: p ?? 0 })} />
-          {d.discount_paise > 0 && <Field label={t('quote.discountNote')} value={d.discount_note} onChangeText={(v) => set({ discount_note: v })} />}
-          <Field label={t('owner.notes')} value={d.notes} onChangeText={(v) => set({ notes: v })} multiline />
-          <NumField label={t('quote.validDays')} value={d.valid_days} onChange={(n) => set({ valid_days: Math.max(1, Math.round(n)) })} />
         </Card>
       )}
+
+      {key === 'extras' && (
+        <>
+          <Card>
+            <Muted>{t('quote.extrasStepHint')}</Muted>
+            {d.picks.filter((p) => p.addon).map((p) => (
+              <PickRow key={p.item} p={p} d={d} right={<><AddonControls p={p} d={d} onChange={(np) => setPick(p, np)} /><Remove onPress={() => setPick(p, null)} /></>} />
+            ))}
+            {catalog.items.filter((i) => i.addon && !d.picks.some((p) => p.item === i.name && p.group === i.group)).map((it) => (
+              <View key={it.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontWeight: '600' }}>{it.name}</Text>
+                  <Text style={{ color: colors.muted, fontSize: 13 }}>{t('quote.from', { amount: formatINR(Math.min(...it.options.flatMap((o) => o.variants.map((v) => v.price_paise)))) })}</Text>
+                </View>
+                <Pressable disabled={busy === 'addon'} onPress={() => void addAddon(it.id)} style={{ paddingHorizontal: 14, height: 36, justifyContent: 'center', borderRadius: radius.pill, backgroundColor: colors.ink }}>
+                  <Text style={{ color: colors.brandText, fontWeight: '600' }}>{t('quote.add')}</Text>
+                </Pressable>
+              </View>
+            ))}
+          </Card>
+          <Card>
+            <Title>{t('quote.otherItems')}</Title>
+            <Muted>{t('quote.otherItemsHint')}</Muted>
+            {d.fixed.map((f, i) => (
+              <View key={`${i}-${d.fixed.length}`} style={{ gap: space.xs, paddingBottom: space.s, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+                <Field label={t('quote.itemName')} value={f.label} onChangeText={(v) => set({ fixed: d.fixed.map((x, j) => (j === i ? { ...x, label: v } : x)) })} />
+                <MoneyField label={t('books.amount')} paise={f.amount_paise} onChange={(p) => set({ fixed: d.fixed.map((x, j) => (j === i ? { ...x, amount_paise: p ?? 0 } : x)) })} />
+                <Remove onPress={() => set({ fixed: d.fixed.filter((_, j) => j !== i) })} />
+              </View>
+            ))}
+            <BigButton label={t('quote.addOther')} icon="add" variant="secondary" onPress={() => set({ fixed: [...d.fixed, { label: '', note: '', amount_paise: 0 }] })} />
+            <MoneyField label={t('quote.discount')} paise={d.discount_paise || null} onChange={(p) => set({ discount_paise: p ?? 0 })} />
+            {d.discount_paise > 0 && <Field label={t('quote.discountNote')} value={d.discount_note} onChangeText={(v) => set({ discount_note: v })} />}
+          </Card>
+        </>
+      )}
+
+      {key === 'tiers' && <TierEditor d={d} totals={tot.tiers} onChange={setD} />}
 
       {key === 'timeline' && (
         <Card>
@@ -334,65 +278,55 @@ export function QuoteBuilder({ quote, catalog, onChanged }: { quote: Quote; cata
 
       {key === 'payment' && (
         <Card>
-          <ChipPicker<PlanChoice> options={['stages', 'every15', 'every30', 'custom']} value={d.payment.rows.length ? choice : null} labelOf={(c) => t(`quote.plan_${c}`)} onChange={pickPlan} />
-          {d.payment.kind === 'every_days' && d.payment.rows.length > 0 && (
-            <View style={{ flexDirection: 'row', gap: space.s, alignItems: 'flex-end' }}>
-              <View style={{ flex: 1 }}><NumField label={t('quote.advancePct')} value={installments.advance} onChange={(n) => setInstallments((x) => ({ ...x, advance: n }))} /></View>
-              <View style={{ flex: 1 }}><NumField label={t('quote.instalments')} value={installments.count} onChange={(n) => setInstallments((x) => ({ ...x, count: Math.max(1, Math.round(n)) }))} /></View>
-              <View style={{ flex: 1, paddingBottom: 2 }}><BigButton label={t('quote.apply')} variant="secondary" onPress={() => pickPlan(choice)} /></View>
-            </View>
-          )}
-          {d.payment.kind === 'every_days' && !d.start_date && <Muted>{t('quote.needStart')}</Muted>}
-          {d.payment.rows.map((r, i) => (
-            <View key={`${d.payment.kind}-${i}-${d.payment.rows.length}`} style={{ gap: space.xs, paddingBottom: space.s, borderBottomWidth: 1, borderBottomColor: colors.border }}>
-              {d.payment.kind === 'every_days' ? (
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                  <Text style={{ fontWeight: '600' }}>{`${r.label}${r.due_date ? ` · ${r.due_date.split('-').reverse().join('/')}` : ''}`}</Text>
-                  <Text style={{ fontWeight: '700' }}>{formatINR(r.amount_paise)}</Text>
+          <ChipPicker
+            options={['stages', 'monthly']}
+            value={d.payment.kind === 'monthly' ? 'monthly' : 'stages'}
+            labelOf={(c) => t(`quote.plan2_${c}`)}
+            onChange={(c) => set({ payment: c === 'monthly' ? { ...d.payment, kind: 'monthly', advance_percent: d.payment.advance_percent ?? 10, count: d.payment.count ?? 12 } : { ...d.payment, kind: 'stages' } })}
+          />
+          {d.payment.kind === 'monthly' ? (
+            <>
+              <View style={{ flexDirection: 'row', gap: space.s }}>
+                <View style={{ flex: 1 }}><NumField label={t('quote.advancePct')} value={d.payment.advance_percent ?? 10} onChange={(n) => set({ payment: { ...d.payment, advance_percent: n } })} /></View>
+                <View style={{ flex: 1 }}><NumField label={t('quote.months')} value={d.payment.count ?? 12} onChange={(n) => set({ payment: { ...d.payment, count: Math.max(1, Math.round(n)) } })} /></View>
+              </View>
+              {!d.start_date && <Muted>{t('quote.needStart')}</Muted>}
+            </>
+          ) : (
+            <>
+              {d.payment.rows.map((r, i) => (
+                <View key={`${i}-${d.payment.rows.length}`} style={{ flexDirection: 'row', gap: space.xs, alignItems: 'flex-end', paddingBottom: space.xs, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+                  <View style={{ flex: 3 }}><Field label={r.when || r.label} value={r.label} onChangeText={(v) => setStage(i, { ...r, label: v })} /></View>
+                  <View style={{ width: 64 }}><NumField label="%" value={r.percent ?? 0} onChange={(n) => setStage(i, { ...r, percent: n })} /></View>
+                  <View style={{ paddingBottom: 14 }}><Remove onPress={() => set({ payment: { ...d.payment, rows: d.payment.rows.filter((_, j) => j !== i) } })} /></View>
                 </View>
-              ) : (
-                <>
-                  <Field label={t('quote.payLabel')} value={r.label} onChangeText={(v) => setRow(i, { ...r, label: v })} />
-                  <Field label={t('quote.payWhen')} value={r.when} onChangeText={(v) => setRow(i, { ...r, when: v })} />
-                  <View style={{ flexDirection: 'row', gap: space.s, alignItems: 'flex-end' }}>
-                    {d.payment.kind === 'stages' ? (
-                      <>
-                        <View style={{ flex: 1 }}><NumField label="%" value={r.percent ?? 0} onChange={(n) => setRow(i, { ...r, percent: n })} /></View>
-                        <Text style={{ flex: 2, fontWeight: '700', paddingBottom: 14 }}>{formatINR(r.amount_paise)}</Text>
-                      </>
-                    ) : (
-                      <View style={{ flex: 1 }}><MoneyField label={t('books.amount')} paise={r.amount_paise} onChange={(p) => setRow(i, { ...r, amount_paise: p ?? 0 })} /></View>
-                    )}
-                    <View style={{ paddingBottom: 14 }}>
-                      <Remove onPress={() => set({ payment: refreshPlan({ ...d.payment, rows: d.payment.rows.filter((_, j) => j !== i) }, tot.total, d.start_date) })} />
-                    </View>
-                  </View>
-                </>
-              )}
+              ))}
+              <BigButton label={t('quote.addPayRow')} icon="add" variant="secondary" onPress={() => set({ payment: { ...d.payment, rows: [...d.payment.rows, { label: '', when: '', percent: 0, amount_paise: 0, due_date: null }] } })} />
+              <Text style={{ fontWeight: '600', color: Math.round(pct) === 100 ? colors.good : colors.bad }}>{t('quote.pctTotal', { n: Math.round(pct * 10) / 10 })}</Text>
+            </>
+          )}
+          <Muted>{t('quote.planAmountsNote')}</Muted>
+          {tot.rows.map((r, i) => (
+            <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <Text style={{ fontSize: 14 }}>{`${r.label}${r.due_date ? ` · ${r.due_date.split('-').reverse().join('/')}` : ''}`}</Text>
+              <Text style={{ fontWeight: '700', fontSize: 14 }}>{formatINR(r.amount_paise)}</Text>
             </View>
           ))}
-          {d.payment.kind !== 'every_days' && d.payment.rows.length > 0 && (
-            <BigButton label={t('quote.addPayRow')} icon="add" variant="secondary" onPress={() => set({ payment: { ...d.payment, rows: [...d.payment.rows, { label: '', when: '', percent: d.payment.kind === 'stages' ? 0 : null, amount_paise: 0, due_date: null }] } })} />
-          )}
-          {d.payment.rows.length > 0 && (
-            <Text style={{ fontWeight: '600', color: planOff === 0 ? colors.good : colors.bad }}>
-              {planOff === 0 ? t('quote.planOk') : t('quote.planOff', { planned: formatINR(tot.planned), total: formatINR(tot.total), pct: d.payment.kind === 'stages' ? d.payment.rows.reduce((s, r) => s + (r.percent ?? 0), 0) : '' })}
-            </Text>
-          )}
-          {d.payment.kind === 'stages' && d.payment.rows.length > 0 && <Muted>{t('quote.stagesHint', { n: STAGE_PRESET.length })}</Muted>}
         </Card>
       )}
 
-      {key === 'review' && <QuoteView quote={quote} data={d} />}
+      {key === 'review' && (
+        <>
+          <Muted>{d.final ? t('quote.reviewFinal') : t('quote.reviewHint')}</Muted>
+          <QuoteView quote={quote} data={d} onPickTier={d.final ? undefined : (lv) => setD(applyTier(d, lv))} />
+        </>
+      )}
 
       <ErrorText>{error}</ErrorText>
       {key === 'review' ? (
-        <>
-          <BigButton label={t('quote.send')} icon="paper-plane" busy={busy === 'send'} disabled={tot.total <= 0 || planOff !== 0 || !d.payment.rows.length} onPress={send} />
-          {(planOff !== 0 || !d.payment.rows.length) && <Muted>{t('quote.fixPlanFirst')}</Muted>}
-        </>
+        <BigButton label={d.final ? t('quote.sendFinal') : t('quote.send')} icon="paper-plane" busy={busy === 'send'} disabled={tot.total <= 0} onPress={send} />
       ) : (
-        <BigButton label={t('quote.next', { step: stepName(steps[step + 1]) })} icon="arrow-forward" busy={busy === 'nav' || busy === 'tier'} onPress={() => void go(step + 1)} />
+        <BigButton label={t('quote.next', { step: t(`quote.s2_${STEPS[step + 1]}`) })} icon="arrow-forward" busy={busy === 'nav'} onPress={() => void go(step + 1)} />
       )}
       <View style={{ flexDirection: 'row', gap: space.s }}>
         {step > 0 && <View style={{ flex: 1 }}><BigButton label={t('quote.back')} icon="arrow-back" variant="secondary" onPress={() => void go(step - 1)} /></View>}
