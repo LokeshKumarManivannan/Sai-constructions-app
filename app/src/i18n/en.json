@@ -40,10 +40,24 @@
   },
   "invite": {
     "title": "You are invited",
-    "body": "Sai Constructions has invited you to follow your project:",
+    "body": "We have set up your house in our app:",
     "phoneHint": "Log in with the number ending",
     "continue": "Continue",
-    "invalid": "This invite link has expired or was already used. Please call Sai Constructions."
+    "invalid": "This invite link has expired or was already used. Please call Sai Constructions.",
+    "welcome": "Welcome to Sai Constructions",
+    "whatTitle": "In the app you can",
+    "what1": "See your quote, choose your options and accept it",
+    "what2": "Read and sign your agreement",
+    "what3": "See photos of the work as your house is built",
+    "what4": "See what you have paid and what is due",
+    "howTitle": "How to log in",
+    "how1": "Tap Continue below",
+    "how2": "Enter your mobile number (ending {{last}})",
+    "how3": "Type the code that comes by SMS",
+    "st_sent": "Invited · not joined yet",
+    "st_accepted": "Joined",
+    "st_expired": "Invite expired",
+    "st_revoked": "Invite cancelled"
   },
   "status": {
     "quote": "Quote",
@@ -116,7 +130,8 @@
     "inviteSms": "Sai Constructions: your house project account is ready. Open this link and log in with this mobile number: {{link}}",
     "sendSmsAgain": "Open the text message again",
     "smsOpened": "The Messages app opened with the invite. Press Send there.",
-    "smsCopied": "Invite text copied. On a computer the Messages app can't open: paste it into a message to the customer, or invite from the phone."
+    "smsCopied": "Invite text copied. On a computer the Messages app can't open: paste it into a message to the customer, or invite from the phone.",
+    "createAndInvite": "Create project and invite customer"
   },
   "supervisor": {
     "mySites": "My sites",
@@ -547,7 +562,7 @@
     "deleteSure": "Delete {{name}} with its stages, invites and photos? This cannot be undone.",
     "deleteYes": "Yes, delete it",
     "archiveTitle": "Close this project",
-    "archiveNote": "Money has been recorded for this project, so it cannot be deleted: it is kept for the books and income-tax downloads. Closing hides it from your project list; the customer can still see it.",
+    "archiveNote": "This project has money recorded or a signed agreement, so it is kept for the books. Archive it to hide it from your lists.",
     "archive": "Close project",
     "archiveSure": "Close {{name}}? You can open it again any time from Closed projects.",
     "archiveYes": "Yes, close it",
