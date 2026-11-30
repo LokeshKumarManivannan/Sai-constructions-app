@@ -183,7 +183,10 @@ def _esc(s: str) -> str:
 FLOORS = {1: "Ground floor", 2: "Ground + 1", 3: "Ground + 2", 4: "Ground + 3", 5: "Ground + 4", 6: "Ground + 5"}
 
 
-def build_pdf(number: str, d: AgreementDetails, q: QuoteData, version: int, verify_url: str) -> bytes:
+def build_pdf(number: str, d: AgreementDetails, q: QuoteData, version: int, verify_url: str, signatures: list[dict] | None = None,
+              sent_fingerprint: str | None = None) -> bytes:
+    """The agreement. With `signatures` (after the customer signs) the signature section records who signed, when and
+    how, and the fingerprint of the copy that was sent for signing."""
     tot = totals(q)
     W = A4[0] - 36 * mm
     story = []
@@ -284,9 +287,13 @@ def build_pdf(number: str, d: AgreementDetails, q: QuoteData, version: int, veri
         story.append(KeepTogether([Paragraph("Schedule E · Not included and extra rates", st["h2"]), _table(rows, [70 * mm, W - 70 * mm - 38 * mm, 38 * mm])]))
 
     # signatures
+    signed_by = {s_.get("role"): s_ for s_ in signatures or []}
+
     def sign_box(role, name):
-        return [Spacer(1, 26), Table([[""]], colWidths=[70 * mm], style=[("LINEABOVE", (0, 0), (-1, -1), 0.8, INK)]),
-                Paragraph(f"<font name='Inter-SemiBold'>{role}</font>", st["cell"]), Paragraph(_esc(name), st["small"])]
+        rec = signed_by.get({"Contractor": "contractor", "Owner": "customer"}.get(role, ""))
+        mark = (Paragraph(f"Signed in app · {_esc(rec.get('at', '').replace('T', ' ')[:16])} UTC", st["small"]) if rec else Spacer(1, 0))
+        return [Spacer(1, 26), mark, Table([[""]], colWidths=[70 * mm], style=[("LINEABOVE", (0, 0), (-1, -1), 0.8, INK)]),
+                Paragraph(f"<font name='Inter-SemiBold'>{role}</font>", st["cell"]), Paragraph(_esc(rec.get("name") if rec else name), st["small"])]
 
     w1, w2 = (d.witnesses + [None, None])[:2]
     sig = Table([[sign_box("Contractor", d.contractor.name), sign_box("Owner", d.owner.name)],
@@ -294,8 +301,12 @@ def build_pdf(number: str, d: AgreementDetails, q: QuoteData, version: int, veri
                   sign_box("Witness 2", (w2.name if w2 else "") + (f", {w2.address}" if w2 and w2.address else ""))]],
                 colWidths=[W / 2, W / 2])
     sig.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0)]))
-    story += [Spacer(1, 10), KeepTogether([Paragraph("Signatures", st["h2"]),
-                                           Paragraph("Signed by both parties electronically with Aadhaar eSign, and on the printed copy by hand.", st["small"]), sig])]
+    if signatures:
+        note = ("Signed by both parties in the Sai Constructions app (typed name and consent, with time and phone recorded). "
+                f"Fingerprint of the copy sent for signing: {sent_fingerprint}. Check it at the QR link.")
+    else:
+        note = "To be signed by both parties in the Sai Constructions app. A printed copy may also be signed by hand."
+    story += [Spacer(1, 10), KeepTogether([Paragraph("Signatures", st["h2"]), Paragraph(_esc(note), st["small"]), sig])]
 
     buf = io.BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=22 * mm, bottomMargin=30 * mm,

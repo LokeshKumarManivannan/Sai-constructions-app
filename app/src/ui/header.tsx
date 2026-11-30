@@ -28,14 +28,16 @@ export function Wordmark({ size = 20, light = true }: { size?: number; light?: b
 }
 
 /** Small mark for header titles. */
-export function HeaderTitle({ title }: { title: string }) {
+export function HeaderTitle({ title, logo = true }: { title: string; logo?: boolean }) {
   // Leave room for the language, bell and logout buttons on the right (and the menu on the left).
   const { width } = useWindowDimensions();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: Math.max(160, width - 170) }}>
-      <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' }}>
-        <Logo size={26} />
-      </View>
+      {logo && (
+        <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' }}>
+          <Logo size={26} />
+        </View>
+      )}
       <Text style={{ fontFamily: family.bold, fontSize: 17, color: colors.ink, flexShrink: 1 }} numberOfLines={1}>
         {title}
       </Text>

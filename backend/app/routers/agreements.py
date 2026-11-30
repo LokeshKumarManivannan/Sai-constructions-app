@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from app.auth.deps import require_owner, require_role
 from app.config import settings
 from app.db import get_db
-from app.models import Agreement, AgreementStatus, Customer, Project, ProjectStatus, Quote, QuoteStatus, Role, StoredFile, User
+from app.models import Agreement, AgreementStatus, Customer, DocGroup, Document, Project, ProjectStatus, Visibility, Quote, QuoteStatus, Role, StoredFile, User
 from app.schemas.agreements import AgreementDetails, AgreementOut, Party
 from app.schemas.quotes import QuoteData
 from app.services import audit, storage
@@ -56,6 +56,21 @@ def _render(db: Session, a: Agreement, owner: User) -> None:
     db.add(f)
     db.flush()
     a.pdf_file_id, a.fingerprint = f.id, hashlib.sha256(pdf).hexdigest()
+
+
+def _file_signed_copy(db: Session, a: Agreement, signer: User) -> None:
+    """Make the signed copy (signature section filled in) and put it in the project's Documents for both sides."""
+    q = db.get(Quote, a.quote_id)
+    pdf = build_pdf(a.number, AgreementDetails.model_validate(a.details), QuoteData.model_validate(q.data), q.version,
+                    verify_url(a.verify_code), signatures=a.signatures, sent_fingerprint=a.fingerprint)
+    key = new_storage_key("application/pdf")
+    storage.save(key, pdf, "application/pdf")
+    f = StoredFile(project_id=a.project_id, original_name=f"Signed agreement {a.number}.pdf", content_type="application/pdf",
+                   size_bytes=len(pdf), storage_key=key, uploaded_by=signer.id)
+    db.add(f)
+    db.flush()
+    db.add(Document(project_id=a.project_id, group=DocGroup.contract, doc_type="signed_agreement", title=f"Signed agreement {a.number}",
+                    file_id=f.id, visibility=Visibility.customer, uploaded_by=signer.id))
 
 
 @router.get("/projects/{project_id}/agreements", response_model=list[AgreementOut])
@@ -159,6 +174,7 @@ def sign(agreement_id: uuid.UUID, body: SignIn, request: Request, db: Session = 
                                     "at": now.isoformat(timespec="seconds"), "method": "in-app (typed name and consent)",
                                     "ip": request.client.host if request.client else None, "fingerprint": a.fingerprint}]
     a.status, a.signed_at = AgreementStatus.signed, now
+    _file_signed_copy(db, a, user)
     p = db.get(Project, a.project_id)
     if p.status == ProjectStatus.quote:
         p.status = ProjectStatus.contract_signed

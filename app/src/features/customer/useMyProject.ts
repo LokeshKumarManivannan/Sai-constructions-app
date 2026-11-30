@@ -1,8 +1,12 @@
 import { useApi } from '@/lib/useApi';
 import type { Project } from '@/lib/types';
 
-/** Phase 1: a customer sees their first (most recent) project. A picker comes when someone has two. */
+import { useCurrentProjectId } from './currentProject';
+
+/** The project the customer opened from the home page (their most recent one if none picked yet). */
 export function useMyProject() {
   const { data, error, loading } = useApi<Project[]>('/projects');
-  return { project: data?.[0] ?? null, error, loading: loading && !data };
+  const id = useCurrentProjectId();
+  const project = data?.find((p) => p.id === id) ?? data?.[0] ?? null;
+  return { project, projects: data ?? [], error, loading: loading && !data };
 }
