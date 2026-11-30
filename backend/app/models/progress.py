@@ -2,7 +2,7 @@ import enum
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, Enum, Float, ForeignKey, Text, UniqueConstraint, func
+from sqlalchemy import String, DateTime, Enum, Float, ForeignKey, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -44,5 +44,6 @@ class TradeStatus(Base):
     project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id"), index=True)
     trade: Mapped[Trade] = mapped_column(Enum(Trade, name="trade", create_type=False))
     state: Mapped[TradeState] = mapped_column(Enum(TradeState, name="trade_state"), default=TradeState.not_started)
+    step: Mapped[str | None] = mapped_column(String(40))  # the step the site is on now (services/work_steps.py)
     changed_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
     changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

@@ -9,7 +9,7 @@ import { formatINR } from '@/lib/money';
 import { useApi } from '@/lib/useApi';
 import { MyRequests } from '@/features/moneyRequests/MyRequests';
 import type { Expense, MoneyRequest, MyMoney } from '@/lib/types';
-import { BigButton, Card, IconLabel, Loading, Muted, Screen, SpeakButton, StatusChip, Title } from '@/ui/components';
+import { BigButton, Card, IconLabel, Loading, Muted, Screen, StatusChip, Title } from '@/ui/components';
 import { colors, font } from '@/ui/theme';
 
 function ReceivedRow({ e, onChanged }: { e: Expense; onChanged: () => void }) {
@@ -53,7 +53,6 @@ export default function MyMoneyScreen() {
           {formatINR(a.holding_paise)}
         </Text>
         <Muted>{`${t('mymoney.given')} ${formatINR(a.given_paise)} · ${t('mymoney.spent')} ${formatINR(a.spent_paise)}`}</Muted>
-        <SpeakButton text={`${t('mymoney.holding')} ${formatINR(a.holding_paise)}`} />
       </Card>
       <BigButton label={t('mreq.ask')} icon="hand-left" onPress={() => router.push('/supervisor/ask')} />
       <BigButton label={t('mymoney.recordSpend')} icon="add-circle" variant="secondary" onPress={() => router.push('/supervisor/spend')} />

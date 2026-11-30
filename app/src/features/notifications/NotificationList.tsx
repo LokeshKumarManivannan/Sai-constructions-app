@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { useNotifications, type Notification } from './useNotifications';
 import { showDate } from '@/lib/dates';
 import { formatINR } from '@/lib/money';
-import { Empty, Loading, Muted, Screen, SpeakButton } from '@/ui/components';
+import { Empty, Loading, Muted, Screen } from '@/ui/components';
 import { Text } from '@/ui/Text';
 import { colors, font, radius, space } from '@/ui/theme';
 
@@ -73,7 +73,6 @@ export function NotificationList({ viewer }: { viewer: Viewer }) {
   return (
     <Screen>
       {items.length === 0 && <Empty icon="notifications-off-outline">{t("notify.none")}</Empty>}
-      {items.length > 0 && <SpeakButton text={items.filter((n) => n.action).map(text).join('. ') || text(items[0])} />}
       {items.map((n) => {
         const look = LOOK[n.kind];
         const fresh = isNew(n);

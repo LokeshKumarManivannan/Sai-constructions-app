@@ -23,21 +23,25 @@ export function PaymentForm({
   projectId,
   role,
   correctsId,
+  forMilestone,
+  amountPaise,
   onSaved,
 }: {
   projectId: string;
   role: Role;
   correctsId?: string;
+  forMilestone?: string; // pre-filled when the customer taps a row of the payment plan
+  amountPaise?: number;
   onSaved: () => void;
 }) {
   const { t } = useTranslation();
   const milestones = useApi<Milestone[]>(`/projects/${projectId}/milestones`);
   const modes = role === 'customer' ? PAYMENT_MODES.filter((m) => m !== 'cash') : PAYMENT_MODES;
-  const [amount, setAmount] = useState('');
+  const [amount, setAmount] = useState(amountPaise ? String(Math.round(amountPaise / 100)) : '');
   const [mode, setMode] = useState<PaymentMode | null>(role === 'customer' ? 'upi' : null);
   const [reference, setReference] = useState('');
   const [paidOn, setPaidOn] = useState<string | null>(today());
-  const [milestoneId, setMilestoneId] = useState<string | null>(null);
+  const [milestoneId, setMilestoneId] = useState<string | null>(forMilestone ?? null);
   const [note, setNote] = useState('');
   const [proof, setProof] = useState<string | null>(null);
   const [cashLimit, setCashLimit] = useState<CashLimit | null>(null);

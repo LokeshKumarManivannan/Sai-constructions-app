@@ -112,35 +112,43 @@ export function ProjectHome({ project: p, onOpen }: { project: Project; onOpen: 
         {board.data && working.length === 0 && <Text style={{ color: colors.muted, fontSize: font.small }}>{t('project.nothingStarted')}</Text>}
       </Card>
 
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-        {SECTIONS.map((s) => (
-          <Pressable
-            key={s.key}
-            accessibilityRole="button"
-            onPress={() => onOpen(s.key)}
-            style={({ pressed }) => [
-              { width: '48%', flexGrow: 1, backgroundColor: colors.card, borderRadius: 20, padding: 16, gap: 10, minHeight: 104 },
-              lift,
-              pressed && { opacity: 0.85 },
-            ]}
-          >
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
-                <Ionicons name={s.icon} size={21} color={colors.ink} />
-              </View>
-              <Ionicons name="arrow-forward" size={18} color={colors.muted} />
-            </View>
-            <View style={{ gap: 2 }}>
-              <Text style={{ fontSize: font.body, fontWeight: '600' }} numberOfLines={1}>
-                {t(`project.s_${s.key}`)}
-              </Text>
-              <Text style={{ fontSize: 13, color: colors.muted }} numberOfLines={1}>
-                {t(`project.d_${s.key}`)}
-              </Text>
-            </View>
-          </Pressable>
-        ))}
-      </View>
+      <SectionTiles sections={SECTIONS} onOpen={onOpen} />
     </>
+  );
+}
+
+/** The section tiles (Quote, Money received, …) in two columns. */
+export function SectionTiles({ sections, onOpen }: { sections: { key: Section; icon: IconName }[]; onOpen: (s: Section) => void }) {
+  const { t } = useTranslation();
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+      {sections.map((s) => (
+        <Pressable
+          key={s.key}
+          accessibilityRole="button"
+          onPress={() => onOpen(s.key)}
+          style={({ pressed }) => [
+            { width: '48%', flexGrow: 1, backgroundColor: colors.card, borderRadius: 20, padding: 16, gap: 10, minHeight: 104 },
+            lift,
+            pressed && { opacity: 0.85 },
+          ]}
+        >
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name={s.icon} size={21} color={colors.ink} />
+            </View>
+            <Ionicons name="arrow-forward" size={18} color={colors.muted} />
+          </View>
+          <View style={{ gap: 2 }}>
+            <Text style={{ fontSize: font.body, fontWeight: '600' }} numberOfLines={1}>
+              {t(`project.s_${s.key}`)}
+            </Text>
+            <Text style={{ fontSize: 13, color: colors.muted }} numberOfLines={1}>
+              {t(`project.d_${s.key}`)}
+            </Text>
+          </View>
+        </Pressable>
+      ))}
+    </View>
   );
 }

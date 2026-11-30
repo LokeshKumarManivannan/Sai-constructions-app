@@ -17,6 +17,7 @@ import { TradeBoard } from '@/features/progress/TradeBoard';
 import { InviteSection } from '@/features/project/InviteSection';
 import { MilestonesSection } from '@/features/project/MilestonesSection';
 import { OverviewSection } from '@/features/project/OverviewSection';
+import { PreContractHome } from '@/features/project/PreContractHome';
 import { ProjectHome, SECTIONS, type Section } from '@/features/project/ProjectHome';
 import { TeamSection } from '@/features/project/TeamSection';
 import { useApi } from '@/lib/useApi';
@@ -39,7 +40,7 @@ export default function OwnerProject() {
       <Stack.Screen options={{ title: section ? t(`project.s_${section}`) : project.name }} />
       {section === null ? (
         <>
-          <ProjectHome project={project} onOpen={setSection} />
+          {project.status === 'quote' ? <PreContractHome project={project} onOpen={setSection} /> : <ProjectHome project={project} onOpen={setSection} />}
           <RemoveProjectCard project={project} onChanged={reload} />
         </>
       ) : (

@@ -170,24 +170,38 @@ def sign(agreement_id: uuid.UUID, body: SignIn, request: Request, db: Session = 
 # ---------- where the customer stands ----------
 @router.get("/projects/{project_id}/journey")
 def journey(project_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(owner_or_customer)) -> dict:
-    """One word for the customer's status card: awaiting_quote, quote_ready, changes_sent, final_ready,
-    agreement_preparing, sign_agreement, signed, work, handed_over."""
+    """Where the job stands before work: step is one of awaiting_quote, quote_ready, changes_sent, final_ready,
+    agreement_preparing, sign_agreement, signed, work, handed_over. `dates` has when each step was reached."""
     p = get_project_for(db, user, project_id)
-    if p.status in (ProjectStatus.in_progress,):
-        return {"step": "work"}
+    iso = lambda d: d.isoformat() if d else None  # noqa: E731
+    quotes = list(db.scalars(select(Quote).where(Quote.project_id == project_id, Quote.status != QuoteStatus.draft).order_by(Quote.version)))
+    a = db.scalar(select(Agreement).where(Agreement.project_id == project_id, Agreement.status != AgreementStatus.void).order_by(Agreement.created_at.desc()).limit(1))
+    finals = [q for q in quotes if QuoteData.model_validate(q.data).final]
+    accepted = next((q for q in quotes if q.status == QuoteStatus.accepted), None)
+    dates = {
+        "awaiting_quote": iso(p.created_at),
+        "quote_ready": iso(quotes[0].sent_at) if quotes else None,
+        "final_ready": iso(finals[-1].sent_at) if finals else None,
+        "agreement_preparing": iso(accepted.decided_at) if accepted else None,
+        "sign_agreement": iso(a.ready_at) if a else None,
+        "signed": iso(a.signed_at) if a else None,
+    }
+    if p.status == ProjectStatus.in_progress:
+        return {"step": "work", "dates": dates}
     if p.status in (ProjectStatus.handed_over, ProjectStatus.closed):
-        return {"step": "handed_over"}
-    a = db.scalar(select(Agreement).where(Agreement.project_id == project_id, Agreement.status != AgreementStatus.void))
-    if a is not None and a.status == AgreementStatus.signed or p.status == ProjectStatus.contract_signed:
-        return {"step": "signed"}
-    q = db.scalar(select(Quote).where(Quote.project_id == project_id, Quote.status != QuoteStatus.draft).order_by(Quote.version.desc()).limit(1))
+        return {"step": "handed_over", "dates": dates}
+    if (a is not None and a.status == AgreementStatus.signed) or p.status == ProjectStatus.contract_signed:
+        return {"step": "signed", "dates": dates}
+    q = quotes[-1] if quotes else None
     if q is None:
-        return {"step": "awaiting_quote"}
-    if q.status == QuoteStatus.accepted:
-        return {"step": "sign_agreement" if a is not None and a.status == AgreementStatus.ready else "agreement_preparing"}
-    if q.status == QuoteStatus.changes_requested:
-        return {"step": "changes_sent"}
-    return {"step": "final_ready" if QuoteData.model_validate(q.data).final else "quote_ready"}
+        step = "awaiting_quote"
+    elif q.status == QuoteStatus.accepted:
+        step = "sign_agreement" if a is not None and a.status == AgreementStatus.ready else "agreement_preparing"
+    elif q.status == QuoteStatus.changes_requested:
+        step = "changes_sent"
+    else:
+        step = "final_ready" if QuoteData.model_validate(q.data).final else "quote_ready"
+    return {"step": step, "dates": dates}
 
 
 # ---------- public verification (no login): what the QR code on the printout opens ----------

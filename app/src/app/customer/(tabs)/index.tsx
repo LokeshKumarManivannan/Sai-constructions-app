@@ -1,11 +1,11 @@
 import { Text } from '@/ui/Text';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { useMyProject } from '@/features/customer/useMyProject';
 import { JourneyCard } from '@/features/customer/JourneyCard';
-import { StageTracker } from '@/features/customer/StageTracker';
+import { TimelineCard } from '@/features/customer/TimelineCard';
 import { ChangeOrderList } from '@/features/changeOrders/ChangeOrderList';
 import { PaymentList } from '@/features/payments/PaymentList';
 import { SummaryCard } from '@/features/payments/SummaryCard';
@@ -38,9 +38,9 @@ export default function CustomerMoney() {
 
   return (
     <Screen>
-      {!signed && <JourneyCard projectId={project.id} />}
+      <JourneyCard projectId={project.id} onCustomerAction={() => router.push('/customer/quote')} />
       {summary.data && <SummaryCard s={summary.data} project={project} />}
-      {signed && <StageTracker project={project} />}
+      <TimelineCard projectId={project.id} />
       {signed && (
         <BigButton
           label={t('payments.logCustomer')}
@@ -54,17 +54,30 @@ export default function CustomerMoney() {
       {signed && (
         <Card>
           <Title>{t('customer.paymentPlan')}</Title>
-          {(milestones.data ?? []).map((m) => (
-            <View key={m.id} style={{ gap: space.xs, paddingVertical: space.s, borderBottomWidth: 1, borderColor: colors.border }}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.s }}>
-                <Text style={{ fontSize: font.body, fontWeight: '600', flexShrink: 1 }}>
-                  {m.seq}. {m.name}
-                </Text>
-                <Text style={{ fontSize: font.body + 2, fontWeight: '800' }}>{formatINR(m.amount_due_paise)}</Text>
-              </View>
-              <StatusChip label={t(`status.${m.status}`)} tone={milestoneTone[m.status]} />
-            </View>
-          ))}
+          <Muted>{t('customer.tapToReport')}</Muted>
+          {(milestones.data ?? []).map((m) => {
+            const open = m.status !== 'paid';
+            return (
+              <Pressable
+                key={m.id}
+                disabled={!open}
+                accessibilityRole="button"
+                onPress={() => router.push({ pathname: '/customer/pay', params: { projectId: project.id, milestoneId: m.id, amount: String(m.amount_due_paise) } })}
+                style={({ pressed }) => [{ gap: space.xs, paddingVertical: space.s, borderBottomWidth: 1, borderColor: colors.border }, pressed && { opacity: 0.7 }]}
+              >
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.s, alignItems: 'center' }}>
+                  <Text style={{ fontSize: font.body, fontWeight: '600', flexShrink: 1 }}>
+                    {m.seq}. {m.name}
+                  </Text>
+                  <Text style={{ fontSize: font.body + 2, fontWeight: '800' }}>{formatINR(m.amount_due_paise)}</Text>
+                </View>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <StatusChip label={t(`status.${m.status}`)} tone={milestoneTone[m.status]} />
+                  {open && <Text style={{ color: colors.brand, fontWeight: '700' }}>{t('customer.reportThis')}</Text>}
+                </View>
+              </Pressable>
+            );
+          })}
         </Card>
       )}
 
