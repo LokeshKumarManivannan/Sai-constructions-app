@@ -39,7 +39,7 @@ export function ProjectHome({ project: p, onOpen }: { project: Project; onOpen: 
 
   return (
     <>
-      <View style={[{ height: 190, borderRadius: radius.card, overflow: 'hidden', backgroundColor: colors.ink }, lift]}>
+      <View style={[{ height: 190, borderRadius: radius.card, overflow: 'hidden', backgroundColor: colors.tile }, lift]}>
         {p.cover_url ? (
           <Image source={{ uri: p.cover_url }} style={{ position: 'absolute', width: '100%', height: '100%' }} resizeMode="cover" />
         ) : (

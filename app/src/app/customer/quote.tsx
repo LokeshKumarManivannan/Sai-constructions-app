@@ -23,7 +23,6 @@ export default function CustomerQuote() {
   const quotes = useApi<Quote[]>(project ? `/projects/${project.id}/quotes` : null);
   const agreements = useApi<Agreement[]>(project ? `/projects/${project.id}/agreements` : null);
   const [mine, setMine] = useState<QuoteData | null>(null);
-  const [asking, setAsking] = useState(false);
   const [sure, setSure] = useState(false);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -43,7 +42,6 @@ export default function CustomerQuote() {
     setError(null);
     try {
       await api(`/quotes/${q!.id}/${path}`, { method: 'POST', body });
-      setAsking(false);
       setSure(false);
       setNote('');
       await quotes.reload();
@@ -63,34 +61,22 @@ export default function CustomerQuote() {
     const total = quoteTotals(mine).total;
     const setPick = (orig: Pick, p: Pick | null) =>
       setMine({ ...mine, picks: p ? mine.picks.map((x) => (x.item === orig.item && x.group === orig.group ? p : x)) : mine.picks.filter((x) => !(x.item === orig.item && x.group === orig.group)) });
-    const sendChanges = () => post('changes', { tier_level: mine.tier_level, choices, note: note.trim() });
 
+    const finalise = () => post('finalise', { tier_level: mine.tier_level, choices, note: note.trim() });
     const last = (
       <Card>
-        <Title>{q.data.final ? t('quote.finalReady') : t('quote.yourChoice', { tier: mine.tier_name })}</Title>
+        <Title>{t('quote.yourChoice', { tier: mine.tier_name })}</Title>
         <Text style={{ fontSize: font.big, fontWeight: '800' }}>{formatINR(total)}</Text>
-        <Muted>{changed ? t('quote.nChanges', { n: choices.length + (tierChanged ? 1 : 0) }) : q.data.final ? t('quote.finalHint') : t('quote.noChangeYet')}</Muted>
-        {q.data.final && !changed && !asking ? (
-          sure ? (
-            <>
-              <Muted>{t('quote.acceptSure', { amount: formatINR(q.total_paise) })}</Muted>
-              <BigButton label={t('quote.acceptYes')} icon="checkmark-done" busy={busy} onPress={() => post('accept')} />
-              <BigButton label={t('common.cancel')} variant="secondary" onPress={() => setSure(false)} />
-            </>
-          ) : (
-            <>
-              <BigButton label={t('quote.accept')} icon="checkmark-circle" onPress={() => setSure(true)} />
-              <BigButton label={t('quote.askChanges')} icon="chatbox-ellipses" variant="secondary" onPress={() => setAsking(true)} />
-            </>
-          )
-        ) : (
+        <Muted>{changed ? t('quote.nChanges', { n: choices.length + (tierChanged ? 1 : 0) }) : t('quote.noChangeYet')}</Muted>
+        <Field label={t('quote.noteForUs')} value={note} onChangeText={setNote} multiline />
+        {sure ? (
           <>
-            <Field label={changed ? t('quote.noteOptional') : t('quote.whatChange')} value={note} onChangeText={setNote} multiline />
-            <BigButton label={t('quote.requestUpdated')} icon="paper-plane" busy={busy} disabled={q.data.final && !changed && !note.trim()} onPress={() => void sendChanges()} />
-            {q.data.final && (
-              <BigButton label={t('common.cancel')} variant="secondary" onPress={() => { setAsking(false); setMine(q.data); setNote(''); }} />
-            )}
+            <Muted>{t('quote.finaliseSure', { amount: formatINR(total) })}</Muted>
+            <BigButton label={t('quote.finaliseYes')} icon="checkmark-done" busy={busy} onPress={() => void finalise()} />
+            <BigButton label={t('common.cancel')} variant="secondary" onPress={() => setSure(false)} />
           </>
+        ) : (
+          <BigButton label={t('quote.finalise')} icon="checkmark-circle" onPress={() => setSure(true)} />
         )}
         <ErrorText>{error}</ErrorText>
       </Card>
@@ -100,18 +86,18 @@ export default function CustomerQuote() {
       <Screen>
         <Card>
           <Title>{t('quote.forYou')}</Title>
-          <Muted>{q.data.final ? t('quote.finalPagesHint') : t('quote.chooseHint')}</Muted>
+          <Muted>{t('quote.finaliseHint')}</Muted>
         </Card>
         <QuotePager
           quote={q}
           data={mine}
-          onPickTier={q.data.final ? undefined : (lv) => setMine(applyTier(q.data, lv))}
+          onPickTier={(lv) => setMine(lv === q.data.tier_level ? q.data : applyTier(q.data, lv))}
           controls={(p) => {
             const orig = mine.picks.find((x) => x.item === p.item && x.group === p.group) ?? p;
             return <CustomerChooser p={p} d={mine} onChange={(np) => setPick(orig, np)} onRemove={p.addon ? () => setPick(orig, null) : undefined} />;
           }}
           last={last}
-          lastLabel={q.data.final ? t('quote.pg_accept') : t('quote.pg_request')}
+          lastLabel={t('quote.pg_finalise')}
         />
       </Screen>
     );

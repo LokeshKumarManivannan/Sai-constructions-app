@@ -18,7 +18,7 @@ export function ProjectCard({ p, href }: { p: Project; href?: Href }) {
     <Pressable
       accessibilityRole="button"
       onPress={() => router.push(href ?? `/owner/projects/${p.id}`)}
-      style={({ pressed }) => [{ borderRadius: radius.card, overflow: 'hidden', backgroundColor: colors.ink, height: 230 }, lift, pressed && { opacity: 0.92 }]}
+      style={({ pressed }) => [{ borderRadius: radius.card, overflow: 'hidden', backgroundColor: colors.tile, height: 230 }, lift, pressed && { opacity: 0.92 }]}
     >
       {p.cover_url ? (
         <Image source={{ uri: p.cover_url }} style={{ position: 'absolute', width: '100%', height: '100%' }} resizeMode="cover" />
@@ -44,7 +44,7 @@ export function ProjectCard({ p, href }: { p: Project; href?: Href }) {
           borderRadius: 18,
           padding: space.m,
           gap: 6,
-          backgroundColor: 'rgba(20,18,15,0.62)',
+          backgroundColor: 'rgba(58,38,26,0.55)',
           borderWidth: 1,
           borderColor: 'rgba(255,255,255,0.16)',
         }}

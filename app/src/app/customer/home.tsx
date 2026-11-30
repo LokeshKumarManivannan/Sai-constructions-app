@@ -21,7 +21,7 @@ export default function CustomerHome() {
 
   return (
     <Screen>
-      <View style={[{ minHeight: Math.max(260, height * 0.42), borderRadius: radius.card, backgroundColor: colors.ink, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', gap: space.m, padding: space.l }, lift]}>
+      <View style={[{ minHeight: Math.max(260, height * 0.42), borderRadius: radius.card, backgroundColor: colors.tile, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', gap: space.m, padding: space.l }, lift]}>
         <BrickPattern />
         <View style={{ width: 128, height: 128, borderRadius: 64, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' }}>
           <Logo size={104} />

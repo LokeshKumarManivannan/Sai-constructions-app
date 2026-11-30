@@ -30,7 +30,7 @@ export default function OwnerHome() {
 
   return (
     <Screen>
-      <View style={[{ borderRadius: radius.card, backgroundColor: colors.ink, overflow: 'hidden', alignItems: 'center', gap: 10, paddingVertical: 28, paddingHorizontal: 16 }, lift]}>
+      <View style={[{ borderRadius: radius.card, backgroundColor: colors.tile, overflow: 'hidden', alignItems: 'center', gap: 10, paddingVertical: 28, paddingHorizontal: 16 }, lift]}>
         <BrickPattern />
         <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' }}>
           <Logo size={78} />

@@ -66,11 +66,11 @@ export function BrickPattern() {
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       {rows.map((r) => (
         <View key={`r${r}`} style={{ position: 'absolute', left: 0, right: 0, top: r * 18, height: 18 }}>
-          <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 1, backgroundColor: 'rgba(255,255,255,0.07)' }} />
+          <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 1, backgroundColor: 'rgba(255,255,255,0.12)' }} />
           {joints.map((j) => (
             <View
               key={j}
-              style={{ position: 'absolute', top: 0, height: 18, width: 1, left: j * 48 + (r % 2 ? 24 : 0), backgroundColor: 'rgba(255,255,255,0.07)' }}
+              style={{ position: 'absolute', top: 0, height: 18, width: 1, left: j * 48 + (r % 2 ? 24 : 0), backgroundColor: 'rgba(255,255,255,0.12)' }}
             />
           ))}
         </View>
