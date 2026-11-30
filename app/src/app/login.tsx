@@ -78,7 +78,7 @@ export default function Login() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.tile }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.ink }}>
       <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
         <View style={{ padding: space.l, paddingBottom: space.xl * 1.5, overflow: 'hidden', minHeight: 340 }}>
           <BrickPattern />

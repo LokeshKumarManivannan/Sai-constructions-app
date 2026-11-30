@@ -58,7 +58,22 @@ export function HeroCard({ children }: { children: ReactNode }) {
 }
 
 /** Faint brick coursing behind hero panels. */
-export function BrickPattern() {
+/** The copper tile: brick courses plus a soft sheen fading down from the top, so it reads as glossy. */
+const SHEEN = Array.from({ length: 16 }, (_, i) => i);
+export function TileBackground() {
+  return (
+    <>
+      <BrickPattern line="rgba(255,255,255,0.32)" />
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        {SHEEN.map((i) => (
+          <View key={i} style={{ height: `${100 / SHEEN.length}%`, backgroundColor: `rgba(255,255,255,${(0.3 * (1 - i / (SHEEN.length - 1)) ** 1.6).toFixed(3)})` }} />
+        ))}
+      </View>
+    </>
+  );
+}
+
+export function BrickPattern({ line = 'rgba(255,255,255,0.07)' }: { line?: string }) {
   // Running-bond brick pattern: horizontal courses every 18px, joints offset on alternate rows.
   const rows = Array.from({ length: 40 }, (_, i) => i);
   const joints = Array.from({ length: 16 }, (_, i) => i);
@@ -66,11 +81,11 @@ export function BrickPattern() {
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       {rows.map((r) => (
         <View key={`r${r}`} style={{ position: 'absolute', left: 0, right: 0, top: r * 18, height: 18 }}>
-          <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 1, backgroundColor: 'rgba(255,255,255,0.12)' }} />
+          <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 1, backgroundColor: line }} />
           {joints.map((j) => (
             <View
               key={j}
-              style={{ position: 'absolute', top: 0, height: 18, width: 1, left: j * 48 + (r % 2 ? 24 : 0), backgroundColor: 'rgba(255,255,255,0.12)' }}
+              style={{ position: 'absolute', top: 0, height: 18, width: 1, left: j * 48 + (r % 2 ? 24 : 0), backgroundColor: line }}
             />
           ))}
         </View>

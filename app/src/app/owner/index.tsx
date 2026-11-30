@@ -11,7 +11,7 @@ import type { Project, ProjectStatus } from '@/lib/types';
 import { Text } from '@/ui/Text';
 import { colors, family, font, lift, radius } from '@/ui/theme';
 import { Logo } from '@/ui/Logo';
-import { BigButton, BrickPattern, ChipPicker, Empty, ErrorText, Field, Loading, Screen } from '@/ui/components';
+import { BigButton, TileBackground, ChipPicker, Empty, ErrorText, Field, Loading, Screen } from '@/ui/components';
 
 // Owner home: money at a glance, then every project.
 export default function OwnerHome() {
@@ -31,11 +31,11 @@ export default function OwnerHome() {
   return (
     <Screen>
       <View style={[{ borderRadius: radius.card, backgroundColor: colors.tile, overflow: 'hidden', alignItems: 'center', gap: 10, paddingVertical: 28, paddingHorizontal: 16 }, lift]}>
-        <BrickPattern />
+        <TileBackground />
         <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' }}>
           <Logo size={78} />
         </View>
-        <Text style={{ fontFamily: family.heavy, fontSize: 26, color: colors.brandText }}>Sai Constructions</Text>
+        <Text style={{ fontFamily: family.heavy, fontSize: 26, color: colors.tileText }}>Sai Constructions</Text>
       </View>
       <BooksCard />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>

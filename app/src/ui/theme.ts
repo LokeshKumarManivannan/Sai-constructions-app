@@ -15,7 +15,8 @@ export const colors = {
   brandSoft: '#FBE6DB',
   ink: '#111111', // main buttons, selected chips, dark pills
   inkSoft: '#2A2723',
-  tile: '#86644F', // warm brick-brown behind the logo and project tiles (white text passes contrast)
+  tile: '#D8AC82', // light copper behind the logo and project tiles (glossy: see TileBackground)
+  tileText: '#3B2414', // dark brown text on the tile
   accent: '#E8642C',
   accentSoft: '#FBE6DB',
   track: '#DDD9D4', // empty part of bars and ticks

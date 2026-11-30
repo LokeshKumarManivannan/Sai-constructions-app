@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { formatINR } from '@/lib/money';
 import { useApi } from '@/lib/useApi';
 import type { Project, Trade } from '@/lib/types';
-import { BigNumber, BrickPattern, Card, StatusChip, TickBar } from '@/ui/components';
+import { BigNumber, TileBackground, Card, StatusChip, TickBar } from '@/ui/components';
 import { Logo } from '@/ui/Logo';
 import { projectTone } from '@/ui/status';
 import { Text } from '@/ui/Text';
@@ -44,9 +44,9 @@ export function ProjectHome({ project: p, onOpen }: { project: Project; onOpen: 
           <Image source={{ uri: p.cover_url }} style={{ position: 'absolute', width: '100%', height: '100%' }} resizeMode="cover" />
         ) : (
           <>
-            <BrickPattern />
-            <View style={{ position: 'absolute', right: -6, top: 10, opacity: 0.18 }}>
-              <Logo size={160} onDark />
+            <TileBackground />
+            <View style={{ position: 'absolute', right: -6, top: 10, opacity: 0.35 }}>
+              <Logo size={160} />
             </View>
           </>
         )}

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { formatINR } from '@/lib/money';
 import type { Project } from '@/lib/types';
-import { BrickPattern, StatusChip, TickBar } from '@/ui/components';
+import { TileBackground, StatusChip, TickBar } from '@/ui/components';
 import { Logo } from '@/ui/Logo';
 import { projectTone } from '@/ui/status';
 import { Text } from '@/ui/Text';
@@ -24,9 +24,9 @@ export function ProjectCard({ p, href }: { p: Project; href?: Href }) {
         <Image source={{ uri: p.cover_url }} style={{ position: 'absolute', width: '100%', height: '100%' }} resizeMode="cover" />
       ) : (
         <>
-          <BrickPattern />
-          <View style={{ position: 'absolute', right: -10, top: 6, opacity: 0.18 }}>
-            <Logo size={150} onDark />
+          <TileBackground />
+          <View style={{ position: 'absolute', right: -10, top: 6, opacity: 0.35 }}>
+            <Logo size={150} />
           </View>
         </>
       )}
