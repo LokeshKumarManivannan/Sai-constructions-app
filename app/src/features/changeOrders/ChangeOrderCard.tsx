@@ -7,7 +7,7 @@ import { api } from '@/lib/api';
 import { formatINR } from '@/lib/money';
 import { openUrl } from '@/lib/share';
 import type { ChangeOrder, ChangeOrderStatus, Role } from '@/lib/types';
-import { BigButton, Card, ErrorText, Field, Muted, Row, SpeakButton, StatusChip, type Tone } from '@/ui/components';
+import { BigButton, Card, ErrorText, Field, Muted, Row, StatusChip, type Tone } from '@/ui/components';
 import { colors, font, space } from '@/ui/theme';
 
 const tone: Record<ChangeOrderStatus, Tone> = {
@@ -72,7 +72,6 @@ export function ChangeOrderCard({ co, viewer, onChanged }: { co: ChangeOrder; vi
 
       {waitingOnCustomer && step === 'idle' && (
         <>
-          <SpeakButton text={`${co.title}. ${formatINR(co.amount_paise)}. ${t('extra.decide')}`} />
           <BigButton label={t('extra.approve')} icon="checkmark-circle" onPress={() => setStep('approve')} />
           <BigButton label={t('extra.reject')} icon="close-circle" variant="danger" onPress={() => setStep('reject')} />
         </>

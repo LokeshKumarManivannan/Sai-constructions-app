@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { showDate } from '@/lib/dates';
 import { formatINR } from '@/lib/money';
 import type { Project, Summary } from '@/lib/types';
-import { BigNumber, Card, Muted, SpeakButton, TickBar } from '@/ui/components';
+import { BigNumber, Card, Muted, TickBar } from '@/ui/components';
 import { Text } from '@/ui/Text';
 import { colors, font, radius, space } from '@/ui/theme';
 
@@ -14,16 +14,6 @@ export function SummaryCard({ s, project, showCash = false }: { s: Summary; proj
   const { t } = useTranslation();
   const nd = s.next_due;
   const paidShare = s.total_due_paise > 0 ? Math.min(s.paid_paise / s.total_due_paise, 1) : 0;
-  const spoken = [
-    `${t('payments.total')} ${formatINR(s.total_due_paise)}`,
-    ...(s.approved_extras_paise > 0
-      ? [t('payments.breakdown', { contract: formatINR(s.contract_value_paise), extras: formatINR(s.approved_extras_paise) })]
-      : []),
-    `${t('payments.paid')} ${formatINR(s.paid_paise)}`,
-    `${t('payments.outstanding')} ${formatINR(s.outstanding_paise)}`,
-    nd ? `${t('payments.nextPayment')} ${formatINR(nd.amount_paise)} ${t('payments.for')} ${nd.name}` : t('payments.noneDue'),
-  ].join('. ');
-
   return (
     <>
       <Card>
@@ -46,7 +36,6 @@ export function SummaryCard({ s, project, showCash = false }: { s: Summary; proj
             {t('payments.breakdown', { contract: formatINR(s.contract_value_paise), extras: formatINR(s.approved_extras_paise) })}
           </Text>
         )}
-        <SpeakButton text={spoken} />
       </Card>
 
       {showCash && (

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
@@ -16,7 +16,7 @@ import { PickRow, QuoteView } from './QuoteView';
 import { TierEditor } from './TierEditor';
 
 const FLOOR_NAMES = ['Ground floor', 'First floor', 'Second floor', 'Third floor'];
-const STEPS = ['plan', 'floors', 'payment', 'timeline', 'tiers', 'extras', 'review'] as const;
+const STEPS = ['house', 'tiers', 'extras', 'payment', 'timeline', 'review'] as const;
 type Step = (typeof STEPS)[number];
 
 function Remove({ onPress, label }: { onPress: () => void; label?: string }) {
@@ -57,7 +57,8 @@ function AddonControls({ p, d, onChange }: { p: Pick; d: QuoteData; onChange: (p
   );
 }
 
-/** Owner: plan → floors and rates → payment plan → timeline → the three tiers → site extras → review and send.
+/** Owner: the house (floors, size and rate of each floor, rooms) → the three tiers → site extras → payment plan →
+ *  timeline → review and send.
  *  The customer chooses the tier and the options; the owner sets the prices and what each tier includes. */
 export function QuoteBuilder({ quote, catalog, onChanged }: { quote: Quote; catalog: Catalog; onChanged: () => void }) {
   const { t } = useTranslation();
@@ -70,7 +71,25 @@ export function QuoteBuilder({ quote, catalog, onChanged }: { quote: Quote; cata
   const set = (patch: Partial<QuoteData>) => setD((x) => ({ ...x, ...patch }));
   const tot = useMemo(() => quoteTotals(d), [d]);
   const pl = d.plan;
-  const setPlan = (patch: Partial<typeof pl>) => set({ plan: { ...pl, ...patch } });
+  // One row per floor with the remembered rate; rows follow the floor count and stilt, keeping what was typed.
+  const floorRows = (plan: typeof pl, areas: AreaLine[]): AreaLine[] => {
+    const want = [...(plan.stilt ? ['Stilt / parking'] : []), ...FLOOR_NAMES.slice(0, plan.floors), ...(plan.floors > 1 ? ['Head room'] : [])];
+    const std = new Set(['Stilt / parking', 'Head room', ...FLOOR_NAMES]);
+    const rate = (label: string) => d.rate_defaults?.[label] ?? d.rate_defaults?.['Ground floor'] ?? areas[0]?.rate_paise ?? 0;
+    return [
+      ...want.map((label) => areas.find((a) => a.label === label) ?? { label, len_ft: 0, len_in: 0, wid_ft: 0, wid_in: 0, sqft: 0, rate_paise: rate(label) }),
+      ...areas.filter((a) => !std.has(a.label)),
+    ];
+  };
+  const setPlan = (patch: Partial<typeof pl>) => {
+    const plan = { ...pl, ...patch };
+    set('floors' in patch || 'stilt' in patch ? { plan, areas: floorRows(plan, d.areas) } : { plan });
+  };
+  useEffect(() => {
+    if (!d.areas.length) set({ areas: floorRows(pl, []) });
+    // first open of a new quote only
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const setArea = (i: number, patch: Partial<AreaLine>) => set({ areas: d.areas.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
 
   async function save(body: QuoteData = d): Promise<QuoteData | null> {
@@ -88,15 +107,8 @@ export function QuoteBuilder({ quote, catalog, onChanged }: { quote: Quote; cata
   async function go(to: number) {
     setBusy('nav');
     let body = d;
-    // leaving the plan: suggest a window count and one row per floor with remembered rates
-    if (key === 'plan') {
-      if (!pl.windows) body = { ...body, plan: { ...pl, windows: pl.bedrooms * 2 + pl.kitchens + pl.floors * 2 } };
-      if (!d.areas.length) {
-        const rows = [...(pl.stilt ? ['Stilt / parking'] : []), ...FLOOR_NAMES.slice(0, pl.floors), ...(pl.floors > 1 ? ['Head room'] : [])];
-        const rate = (label: string) => d.rate_defaults?.[label] ?? d.rate_defaults?.['Ground floor'] ?? 0;
-        body = { ...body, areas: rows.map((label) => ({ label, len_ft: 0, len_in: 0, wid_ft: 0, wid_in: 0, sqft: 0, rate_paise: rate(label) })) };
-      }
-    }
+    // leaving the house page: suggest a window count if none typed
+    if (key === 'house' && !pl.windows) body = { ...body, plan: { ...pl, windows: pl.bedrooms * 2 + pl.kitchens + pl.floors * 2 } };
     const ok = (await save(body)) !== null;
     setBusy(null);
     if (ok) setStep(Math.max(0, Math.min(STEPS.length - 1, to)));
@@ -154,62 +166,70 @@ export function QuoteBuilder({ quote, catalog, onChanged }: { quote: Quote; cata
         </ScrollView>
       </Card>
 
-      {key === 'plan' && (
-        <Card>
-          <Muted>{t('quote.plotSize')}</Muted>
-          <View style={{ flexDirection: 'row', gap: space.s }}>
-            <View style={{ flex: 1 }}><NumField label={t('quote.plotLen')} value={pl.plot_len_ft} onChange={(n) => setPlan({ plot_len_ft: n })} /></View>
-            <View style={{ flex: 1 }}><NumField label={t('quote.plotWid')} value={pl.plot_wid_ft} onChange={(n) => setPlan({ plot_wid_ft: n })} /></View>
-          </View>
-          {pl.plot_len_ft > 0 && pl.plot_wid_ft > 0 && <Muted>{t('quote.plotArea', { sqft: Math.round(pl.plot_len_ft * pl.plot_wid_ft), ground: ((pl.plot_len_ft * pl.plot_wid_ft) / 2400).toFixed(2) })}</Muted>}
-          <Muted>{t('quote.floorsQ')}</Muted>
-          <ChipPicker options={['1', '2', '3', '4']} value={String(pl.floors)} onChange={(f) => setPlan({ floors: Number(f) })} labelOf={(f) => t(`quote.floors_${f}`)} />
-          <ChipPicker options={['no', 'yes']} value={pl.stilt ? 'yes' : 'no'} onChange={(v) => setPlan({ stilt: v === 'yes' })} labelOf={(v) => (v === 'yes' ? t('quote.withStilt') : t('quote.noStilt'))} />
-          <View style={{ flexDirection: 'row', gap: space.s }}>
-            <View style={{ flex: 1 }}><NumField label={t('quote.bedrooms')} value={pl.bedrooms} onChange={(n) => setPlan({ bedrooms: Math.round(n) })} /></View>
-            <View style={{ flex: 1 }}><NumField label={t('quote.bathrooms')} value={pl.bathrooms} onChange={(n) => setPlan({ bathrooms: Math.round(n) })} /></View>
-          </View>
-          <View style={{ flexDirection: 'row', gap: space.s }}>
-            <View style={{ flex: 1 }}><NumField label={t('quote.kitchens')} value={pl.kitchens} onChange={(n) => setPlan({ kitchens: Math.round(n) })} /></View>
-            <View style={{ flex: 1 }}><NumField label={t('quote.windows')} value={pl.windows} onChange={(n) => setPlan({ windows: Math.round(n) })} /></View>
-          </View>
-          <Muted>{t('quote.windowsHint')}</Muted>
-        </Card>
-      )}
+      {key === 'house' && (
+        <>
+          <Card>
+            <Title>{t('quote.h_area')}</Title>
+            <View style={{ flexDirection: 'row', gap: space.s }}>
+              <View style={{ flex: 1 }}><NumField label={t('quote.plotLen')} value={pl.plot_len_ft} onChange={(n) => setPlan({ plot_len_ft: n })} /></View>
+              <View style={{ flex: 1 }}><NumField label={t('quote.plotWid')} value={pl.plot_wid_ft} onChange={(n) => setPlan({ plot_wid_ft: n })} /></View>
+            </View>
+            {pl.plot_len_ft > 0 && pl.plot_wid_ft > 0 && <Muted>{t('quote.plotArea', { sqft: Math.round(pl.plot_len_ft * pl.plot_wid_ft), ground: ((pl.plot_len_ft * pl.plot_wid_ft) / 2400).toFixed(2) })}</Muted>}
+            <Muted>{t('quote.floorsQ')}</Muted>
+            <ChipPicker options={['1', '2', '3', '4']} value={String(pl.floors)} onChange={(f) => setPlan({ floors: Number(f) })} labelOf={(f) => t(`quote.floors_${f}`)} />
+            <ChipPicker options={['no', 'yes']} value={pl.stilt ? 'yes' : 'no'} onChange={(v) => setPlan({ stilt: v === 'yes' })} labelOf={(v) => (v === 'yes' ? t('quote.withStilt') : t('quote.noStilt'))} />
+          </Card>
 
-      {key === 'floors' && (
-        <Card>
-          <Muted>{t('quote.floorsHint')}</Muted>
-          {d.areas.map((a, i) => (
-            <View key={`${i}-${d.areas.length}`} style={{ gap: space.xs, paddingBottom: space.s, borderBottomWidth: 1, borderBottomColor: colors.border }}>
-              <Field label={t('quote.floor')} value={a.label} onChangeText={(v) => setArea(i, { label: v })} />
-              <View style={{ flexDirection: 'row', gap: space.xs }}>
-                {(['len_ft', 'len_in', 'wid_ft', 'wid_in'] as const).map((k) => (
-                  <View key={k} style={{ flex: 1 }}>
-                    <NumField label={t(`quote.${k}`)} value={a[k]} onChange={(n) => setArea(i, { [k]: n })} />
-                  </View>
-                ))}
+          <Card>
+            <Title>{t('quote.h_floors')}</Title>
+            <Muted>{t('quote.floorsHint')}</Muted>
+            {d.areas.map((a, i) => (
+              <View key={`${i}-${d.areas.length}`} style={{ gap: space.xs, paddingBottom: space.s, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+                <Field label={t('quote.floor')} value={a.label} onChangeText={(v) => setArea(i, { label: v })} />
+                <View style={{ flexDirection: 'row', gap: space.xs }}>
+                  {(['len_ft', 'len_in', 'wid_ft', 'wid_in'] as const).map((k) => (
+                    <View key={k} style={{ flex: 1 }}>
+                      <NumField label={t(`quote.${k}`)} value={a[k]} onChange={(n) => setArea(i, { [k]: n })} />
+                    </View>
+                  ))}
+                </View>
+                <MoneyField label={t('quote.floorRate')} paise={a.rate_paise || null} onChange={(p) => setArea(i, { rate_paise: p ?? 0 })} />
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                  <Text style={{ fontWeight: '700' }}>{`${sqft(a)} ${t('quote.sqft')} · ${formatINR(sqft(a) * (a.rate_paise ?? 0))}`}</Text>
+                  <Remove onPress={() => set({ areas: d.areas.filter((_, j) => j !== i) })} />
+                </View>
               </View>
-              <MoneyField label={t('quote.floorRate')} paise={a.rate_paise || null} onChange={(p) => setArea(i, { rate_paise: p ?? 0 })} />
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <Text style={{ fontWeight: '700' }}>{`${sqft(a)} ${t('quote.sqft')} · ${formatINR(sqft(a) * (a.rate_paise ?? 0))}`}</Text>
-                <Remove onPress={() => set({ areas: d.areas.filter((_, j) => j !== i) })} />
+            ))}
+            <BigButton label={t('quote.addFloorRow')} icon="add" variant="secondary" onPress={() => set({ areas: [...d.areas, { label: '', len_ft: 0, len_in: 0, wid_ft: 0, wid_in: 0, sqft: 0, rate_paise: d.areas[0]?.rate_paise ?? 0 }] })} />
+            {d.areas.length > 1 && d.areas[0].rate_paise > 0 && (
+              <BigButton label={t('quote.sameRateAll', { rate: formatINR(d.areas[0].rate_paise) })} icon="copy" variant="secondary" onPress={() => set({ areas: d.areas.map((a) => ({ ...a, rate_paise: d.areas[0].rate_paise })) })} />
+            )}
+            <Text style={{ fontWeight: '800' }}>{t('quote.builtUp', { sqft: tot.built })}</Text>
+          </Card>
+
+          <Card>
+            <Title>{t('quote.h_rooms')}</Title>
+            <View style={{ flexDirection: 'row', gap: space.s }}>
+              <View style={{ flex: 1 }}><NumField label={t('quote.bedrooms')} value={pl.bedrooms} onChange={(n) => setPlan({ bedrooms: Math.round(n) })} /></View>
+              <View style={{ flex: 1 }}><NumField label={t('quote.bathrooms')} value={pl.bathrooms} onChange={(n) => setPlan({ bathrooms: Math.round(n) })} /></View>
+            </View>
+            <View style={{ flexDirection: 'row', gap: space.s }}>
+              <View style={{ flex: 1 }}><NumField label={t('quote.kitchens')} value={pl.kitchens} onChange={(n) => setPlan({ kitchens: Math.round(n) })} /></View>
+              <View style={{ flex: 1 }}><NumField label={t('quote.windows')} value={pl.windows} onChange={(n) => setPlan({ windows: Math.round(n) })} /></View>
+            </View>
+            <Muted>{t('quote.windowsHint')}</Muted>
+          </Card>
+
+          <Card>
+            <Muted>{t('quote.tierPremiumsNote', { t2: formatINR(d.premiums?.['2'] ?? 0), t3: formatINR(d.premiums?.['3'] ?? 0) })}</Muted>
+            {[1, 2, 3].map((lv) => (
+              <View key={lv} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                <Text>{d.tier_names?.[String(lv)] ?? `Tier ${lv}`}</Text>
+                <Text style={{ fontWeight: '700' }}>{formatINR(tot.tiers[String(lv)] ?? 0)}</Text>
               </View>
-            </View>
-          ))}
-          <BigButton label={t('quote.addFloorRow')} icon="add" variant="secondary" onPress={() => set({ areas: [...d.areas, { label: '', len_ft: 0, len_in: 0, wid_ft: 0, wid_in: 0, sqft: 0, rate_paise: d.areas[0]?.rate_paise ?? 0 }] })} />
-          {d.areas.length > 1 && d.areas[0].rate_paise > 0 && (
-            <BigButton label={t('quote.sameRateAll', { rate: formatINR(d.areas[0].rate_paise) })} icon="copy" variant="secondary" onPress={() => set({ areas: d.areas.map((a) => ({ ...a, rate_paise: d.areas[0].rate_paise })) })} />
-          )}
-          <Text style={{ fontWeight: '800' }}>{t('quote.builtUp', { sqft: tot.built })}</Text>
-          <Muted>{t('quote.tierPremiumsNote', { t2: formatINR(d.premiums?.['2'] ?? 0), t3: formatINR(d.premiums?.['3'] ?? 0) })}</Muted>
-          {[1, 2, 3].map((lv) => (
-            <View key={lv} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <Text>{d.tier_names?.[String(lv)] ?? `Tier ${lv}`}</Text>
-              <Text style={{ fontWeight: '700' }}>{formatINR(tot.tiers[String(lv)] ?? 0)}</Text>
-            </View>
-          ))}
-        </Card>
+            ))}
+          </Card>
+        </>
       )}
 
       {key === 'extras' && (

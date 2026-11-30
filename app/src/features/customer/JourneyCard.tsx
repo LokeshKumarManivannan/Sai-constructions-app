@@ -1,45 +1,81 @@
-import { View } from 'react-native';
-import { router } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 
 import { useApi } from '@/lib/useApi';
-import { BigButton, Card, Muted, Title } from '@/ui/components';
-import { Text } from '@/ui/Text';
-import { colors, font, space } from '@/ui/theme';
+import type { Trade } from '@/lib/types';
+import { BigButton } from '@/ui/components';
+import { StatusSteps, type StepItem } from '@/ui/StatusSteps';
 
-/** Before work starts: where the customer stands, in plain steps, and the one thing to do next. */
-const STEPS = ['awaiting_quote', 'quote_ready', 'final_ready', 'agreement_preparing', 'sign_agreement', 'signed'] as const;
-type Step = (typeof STEPS)[number] | 'changes_sent' | 'work' | 'handed_over';
-// "changes sent" sits between the first quote and the final one
-const POS: Record<string, number> = { changes_sent: 1 };
+/** The whole job as one status card, from the first quote to handover. Same steps for the customer and the
+ *  owner; the words and the button differ (the owner's button opens the place where he does the next thing). */
+const STEPS = ['awaiting_quote', 'quote_ready', 'final_ready', 'agreement_preparing', 'sign_agreement', 'signed', 'work', 'handed_over'] as const;
+type Step = (typeof STEPS)[number] | 'changes_sent';
+const ICONS: Record<(typeof STEPS)[number], StepItem['icon']> = {
+  awaiting_quote: 'person-add-outline',
+  quote_ready: 'document-text-outline',
+  final_ready: 'checkmark-done-outline',
+  agreement_preparing: 'create-outline',
+  sign_agreement: 'pencil-outline',
+  signed: 'ribbon-outline',
+  work: 'construct-outline',
+  handed_over: 'key-outline',
+};
+type Row = { trade: Trade; state: 'not_started' | 'ongoing' | 'done'; step: string | null };
+export type OwnerTarget = 'quote' | 'progress';
 
-export function JourneyCard({ projectId }: { projectId: string }) {
+export function JourneyCard({ projectId, viewer = 'customer', onOwnerAction, onCustomerAction }: {
+  projectId: string;
+  viewer?: 'customer' | 'owner';
+  onOwnerAction?: (where: OwnerTarget) => void;
+  onCustomerAction?: () => void;
+}) {
   const { t } = useTranslation();
-  const j = useApi<{ step: Step }>(`/projects/${projectId}/journey`);
+  const j = useApi<{ step: Step; dates: Record<string, string | null> }>(`/projects/${projectId}/journey`);
   const step = j.data?.step;
-  if (!step || step === 'work' || step === 'handed_over') return null;
-  const at = POS[step] ?? STEPS.indexOf(step as (typeof STEPS)[number]);
-  const action = step === 'quote_ready' || step === 'final_ready' ? 'seeQuote' : step === 'sign_agreement' ? 'signNow' : step === 'changes_sent' || step === 'agreement_preparing' ? 'seeQuote' : null;
+  const working = step === 'work';
+  const trades = useApi<Row[]>(working ? `/projects/${projectId}/trades` : null);
+  if (!step) return null;
+
+  const o = viewer === 'owner' ? 'o_' : '';
+  const at = step === 'changes_sent' ? 1 : STEPS.indexOf(step);
+  const doneAll = step === 'handed_over';
+  const nowWork = (trades.data ?? [])
+    .filter((r) => r.state === 'ongoing')
+    .map((r) => `${t(`trade.${r.trade}`)}${r.step ? ` · ${t(`work.step_${r.step}`)}` : ''}`)
+    .join(', ');
+
+  const items: StepItem[] = STEPS.map((s, i) => ({
+    key: s,
+    icon: ICONS[s],
+    label: i === at && step === 'changes_sent' ? t(`journey.${o}changes_sent`) : t(`journey.${o}${s}`),
+    date: j.data?.dates[s] ?? null,
+    note: i === at ? (working ? (nowWork ? t('journey.workNow', { what: nowWork }) : t(viewer === 'owner' ? 'journey.o_workNow' : 'journey.workNowDefault')) : t(`journey.${o}${step}Now`)) : undefined,
+  }));
+
+  let action = null;
+  if (viewer === 'owner' && onOwnerAction) {
+    const ownerBtn: Partial<Record<Step, [string, OwnerTarget]>> = {
+      awaiting_quote: ['startQuote', 'quote'],
+      changes_sent: ['makeFinal', 'quote'],
+      agreement_preparing: ['prepareAgreement', 'quote'],
+      signed: ['startWork', 'progress'],
+      work: ['updateWork', 'progress'],
+    };
+    const b = ownerBtn[step];
+    if (b) action = <BigButton label={t(`journey.${b[0]}`)} icon="arrow-forward" onPress={() => onOwnerAction(b[1])} />;
+  } else if (viewer === 'customer' && onCustomerAction) {
+    const custBtn: Partial<Record<Step, string>> = { quote_ready: 'seeQuote', final_ready: 'seeQuote', changes_sent: 'seeQuote', sign_agreement: 'signNow' };
+    if (custBtn[step]) action = <BigButton label={t(`journey.${custBtn[step]}`)} icon={step === 'sign_agreement' ? 'create' : 'document-text'} onPress={onCustomerAction} />;
+  }
 
   return (
-    <Card>
-      <Muted>{t('journey.title')}</Muted>
-      <Title>{t(`journey.${step}`)}</Title>
-      <Muted>{t(`journey.${step}Now`)}</Muted>
-      {action && <BigButton label={t(`journey.${action}`)} icon={action === 'signNow' ? 'create' : 'document-text'} onPress={() => router.push('/customer/quote')} />}
-      <View style={{ gap: 4, marginTop: space.s }}>
-        {STEPS.map((s, i) => {
-          const done = i < at || step === 'signed';
-          const now = i === at && step !== 'signed';
-          return (
-            <View key={s} style={{ flexDirection: 'row', gap: space.s, alignItems: 'center' }}>
-              <Ionicons name={done ? 'checkmark-circle' : now ? 'radio-button-on' : 'ellipse-outline'} size={22} color={done ? colors.good : now ? colors.brand : colors.border} />
-              <Text style={{ fontSize: font.body, fontWeight: now ? '800' : '500', color: done || now ? colors.text : colors.muted }}>{t(`journey.${s}`)}</Text>
-            </View>
-          );
-        })}
-      </View>
-    </Card>
+    <StatusSteps
+      eyebrow={t(`journey.${o}title`)}
+      title={items[at]?.label ?? ''}
+      steps={items}
+      current={at}
+      doneAll={doneAll}
+      progressLabel={doneAll ? t('journey.allDone') : t('journey.stepOf', { n: at + 1, total: STEPS.length })}
+      action={action}
+    />
   );
 }

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useApi } from '@/lib/useApi';
 import type { PublicInvite } from '@/lib/types';
-import { BigButton, Card, ErrorText, Loading, Muted, Screen, SpeakButton, Title } from '@/ui/components';
+import { BigButton, Card, ErrorText, Loading, Muted, Screen, Title } from '@/ui/components';
 import { Text } from '@/ui/Text';
 import { font } from '@/ui/theme';
 
@@ -42,7 +42,6 @@ export default function InviteLanding() {
         <Muted>{`2.  ${t('invite.how2', { last: lastDigits })}`}</Muted>
         <Muted>{`3.  ${t('invite.how3')}`}</Muted>
       </Card>
-      <SpeakButton text={`${t('invite.welcome')} ${t('invite.body')} ${data.project_name}. ${t('invite.how2', { last: lastDigits })}. ${t('invite.how3')}`} />
       <BigButton label={t('invite.continue')} icon="arrow-forward" onPress={() => router.replace('/login')} />
     </Screen>
   );
