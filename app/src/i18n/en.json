@@ -466,9 +466,10 @@
     "trade_done": "{{name}} work is finished.",
     "money_request": "{{by}} asked for {{amount}}: {{name}}",
     "quote_sent": "Your quote (version {{name}}) for {{amount}} is ready. Please check it.",
-    "quote_decided_accepted": "Customer accepted the quote for {{amount}}",
+    "quote_decided_accepted": "Customer accepted the quote for {{amount}} — prepare the agreement",
     "quote_decided_changes_requested": "Customer asked for changes to the quote: {{name}}",
-    "agreement_ready": "Your agreement {{name}} is ready to read"
+    "agreement_ready": "Your agreement {{name}} is ready to read",
+    "agreement_signed": "Customer signed agreement {{name}}"
   },
   "stage": {
     "title": "Where we are",
@@ -937,7 +938,19 @@
     "ownerWillFinalise": "Sai Constructions will send the final quote.",
     "customerChoosesQ": "Can the customer choose this?",
     "customerChooses": "Customer chooses by tier",
-    "premiumPerSqft": "Added per sq.ft for this tier (₹)"
+    "premiumPerSqft": "Added per sq.ft for this tier (₹)",
+    "plan2_biweekly": "Every 2 weeks",
+    "biweeklyNote": "Advance, then a fixed amount every 2 weeks.",
+    "pg_overview": "Overview",
+    "pg_extras": "Extras",
+    "pg_money": "Money",
+    "pg_timeline": "Timeline",
+    "pg_accept": "Accept",
+    "pg_request": "Send my choice",
+    "nextPage": "Next: {{page}}",
+    "requestUpdated": "Request updated quote",
+    "finalPagesHint": "Go through each page. On the last page, accept the quote — or change something and ask for an updated quote.",
+    "noTimeline": "The timeline will be added in the final quote."
   },
   "agr": {
     "title": "Agreement",
@@ -978,6 +991,32 @@
     "verifyNote": "Every page has a QR code. Scanning it shows whether the printout matches the current agreement.",
     "customerReady": "Your agreement {{n}} is ready. Please read it fully.",
     "read": "Read the agreement",
-    "customerNext": "Next: signing. You will sign it with your Aadhaar OTP and on the printed copy."
+    "customerNext": "Next: signing. You will sign it with your Aadhaar OTP and on the printed copy.",
+    "signTitle": "Sign the agreement",
+    "signedTitle": "Agreement signed",
+    "signedOn": "Agreement {{n}} was signed on {{date}}.",
+    "yourFullName": "Your full name",
+    "iAgree": "I have read the agreement and I agree to it",
+    "signNow": "Sign agreement",
+    "signNote": "Your name, phone number and the time are recorded with this agreement. Aadhaar eSign will be added later."
+  },
+  "journey": {
+    "title": "Your house — where things stand",
+    "awaiting_quote": "Account created · awaiting quote",
+    "awaiting_quoteNow": "Sai Constructions is preparing your quote. You will get a notification when it is ready.",
+    "quote_ready": "Quote ready",
+    "quote_readyNow": "Your quote is ready. Go through it page by page, choose your tier and change what you want.",
+    "changes_sent": "Changes sent",
+    "changes_sentNow": "You asked for an updated quote. Sai Constructions will send it soon.",
+    "final_ready": "Final quote ready",
+    "final_readyNow": "Check the final quote and accept it, or ask for changes.",
+    "agreement_preparing": "Agreement being prepared",
+    "agreement_preparingNow": "You accepted the quote. Sai Constructions is preparing the agreement for you to sign.",
+    "sign_agreement": "Sign the agreement",
+    "sign_agreementNow": "Your agreement is ready. Read it and sign in the app.",
+    "signed": "Contract signed",
+    "signedNow": "Both sides have signed. Work can start.",
+    "seeQuote": "Open my quote",
+    "signNow": "Read and sign"
   }
 }

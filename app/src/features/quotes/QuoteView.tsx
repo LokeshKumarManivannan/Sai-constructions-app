@@ -99,22 +99,17 @@ function TierCompare({ d, totals, onPick, chosen }: { d: QuoteData; totals: Reco
   );
 }
 
-/** The quote as the customer reads it: tiers, price, what is included (with photos and links), timeline, payment plan. */
-export function QuoteView({ quote, data: draft, controls, onPickTier }: { quote: Quote; data?: QuoteData; controls?: (p: Pick) => React.ReactNode; onPickTier?: (level: number) => void }) {
-  const { t } = useTranslation();
-  const d = draft ?? quote.data;
-  const tot = quoteTotals(d);
-  const dates = phaseDates(d.start_date, d.phases);
-  const weeks = d.phases.reduce((s, p) => s + p.weeks, 0);
-  const groups = [...new Set(d.picks.filter((p) => !p.addon).map((p) => p.group))];
-  const addons = d.picks.filter((p) => p.addon);
-  const pl = d.plan;
-  const prem = d.premiums?.[String(d.tier_level)] ?? 0;
-  const perFloor = d.areas.some((a) => a.rate_paise);
-  const showTiers = !d.final && Object.keys(d.premiums ?? {}).length > 0;
+type Sec = { quote: Quote; d: QuoteData; controls?: (p: Pick) => React.ReactNode; onPickTier?: (level: number) => void };
 
+/** Headline: version, status, total, the house in one line; tiers to compare (and choose) before the final quote. */
+export function OverviewSection({ quote, d, onPickTier }: Sec) {
+  const { t } = useTranslation();
+  const tot = quoteTotals(d);
+  const pl = d.plan;
+  const weeks = d.phases.reduce((s, p) => s + p.weeks, 0);
+  const showTiers = !d.final && Object.keys(d.premiums ?? {}).length > 0;
   return (
-    <View style={{ gap: space.m }}>
+    <>
       <Card>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <Muted>{d.final ? t('quote.finalOf', { v: quote.version, tier: d.tier_name }) : t('quote.versionOf', { v: quote.version, tier: d.tier_name })}</Muted>
@@ -122,9 +117,10 @@ export function QuoteView({ quote, data: draft, controls, onPickTier }: { quote:
         </View>
         <Text style={{ fontSize: font.big, fontWeight: '800' }}>{formatINR(tot.total)}</Text>
         <Muted>{t('quote.planLine', { floors: t(`quote.floors_${Math.min(pl.floors, 4)}`), stilt: pl.stilt ? ` + ${t('quote.stilt')}` : '', bed: pl.bedrooms, bath: pl.bathrooms })}</Muted>
+        {tot.built > 0 && <Muted>{t('quote.builtUp', { sqft: tot.built })}</Muted>}
+        {weeks > 0 && <Muted>{t('quote.tentative', { months: Math.round((weeks / 4.33) * 10) / 10 })}</Muted>}
         {quote.sent_at && <Muted>{t('quote.sentOn', { date: showDate(quote.sent_at.slice(0, 10)), days: d.valid_days })}</Muted>}
       </Card>
-
       {showTiers && (
         <>
           <SectionTitle icon="layers-outline">{t('quote.chooseTier')}</SectionTitle>
@@ -132,7 +128,18 @@ export function QuoteView({ quote, data: draft, controls, onPickTier }: { quote:
           <TierCompare d={d} totals={tot.tiers} onPick={onPickTier} chosen={quote.customer_tier} />
         </>
       )}
+    </>
+  );
+}
 
+/** Floor-by-floor price, changes, extras, discount, total — then the payment plan. */
+export function MoneySection({ d }: Sec) {
+  const { t } = useTranslation();
+  const tot = quoteTotals(d);
+  const prem = d.premiums?.[String(d.tier_level)] ?? 0;
+  const perFloor = d.areas.some((a) => a.rate_paise);
+  return (
+    <>
       <SectionTitle icon="calculator-outline">{t('quote.priceFor', { tier: d.tier_name })}</SectionTitle>
       <Card>
         {d.areas.map((a, i) => (
@@ -154,55 +161,6 @@ export function QuoteView({ quote, data: draft, controls, onPickTier }: { quote:
         {d.discount_paise > 0 && <Line label={t('quote.discount')} sub={d.discount_note} value={`− ${formatINR(d.discount_paise)}`} />}
         <Line label={t('quote.total')} value={formatINR(tot.total)} strong />
       </Card>
-
-      <SectionTitle icon="list">{t('quote.includedIn', { tier: d.tier_name })}</SectionTitle>
-      <Muted>{t('quote.includedNote')}</Muted>
-      {groups.map((g) => (
-        <Card key={g}>
-          <Title>{g}</Title>
-          {d.picks.filter((p) => !p.addon && p.group === g).map((p, i) => <PickRow key={i} p={p} d={d} right={controls?.(p)} />)}
-        </Card>
-      ))}
-
-      {addons.length > 0 && (
-        <>
-          <SectionTitle icon="add-circle-outline">{t('quote.siteExtras')}</SectionTitle>
-          <Card>{addons.map((p, i) => <PickRow key={i} p={p} d={d} right={controls?.(p)} />)}</Card>
-        </>
-      )}
-
-      {d.extras.length > 0 && (
-        <>
-          <SectionTitle icon="remove-circle-outline">{t('quote.notIncluded')}</SectionTitle>
-          <Card>
-            {d.extras.map((e, i) => <Line key={i} label={e.name} sub={e.note} value={e.rate_paise ? `${formatINR(e.rate_paise)} ${e.unit}`.trim() : ''} />)}
-          </Card>
-        </>
-      )}
-
-      {d.phases.length > 0 && (
-        <>
-          <SectionTitle icon="calendar-outline">{t('quote.timeline')}</SectionTitle>
-          <Card>
-            <Muted>{t('quote.tentative', { months: Math.round((weeks / 4.33) * 10) / 10 })}</Muted>
-            {d.phases.map((p, i) => (
-              <View key={i} style={{ flexDirection: 'row', gap: space.s, alignItems: 'flex-start', paddingVertical: 6 }}>
-                <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: colors.brandDeep }}>{i + 1}</Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontWeight: '600' }}>{p.name}</Text>
-                  <Text style={{ color: colors.muted, fontSize: 13 }}>
-                    {dates ? `${showDate(dates[i].from)} – ${showDate(dates[i].to)} · ` : ''}
-                    {t('quote.weeks', { n: p.weeks })}
-                  </Text>
-                </View>
-              </View>
-            ))}
-          </Card>
-        </>
-      )}
-
       {tot.rows.length > 0 && (
         <>
           <SectionTitle icon="wallet-outline">{t('quote.paymentPlan')}</SectionTitle>
@@ -214,12 +172,96 @@ export function QuoteView({ quote, data: draft, controls, onPickTier }: { quote:
           </Card>
         </>
       )}
+    </>
+  );
+}
 
+/** Groups of included items (Bathroom, Kitchen…), each a card with photos. */
+export const quoteGroups = (d: QuoteData) => [...new Set(d.picks.filter((p) => !p.addon).map((p) => p.group))];
+
+export function GroupSection({ d, group, controls }: Sec & { group: string }) {
+  return (
+    <Card>
+      <Title>{group}</Title>
+      {d.picks.filter((p) => !p.addon && p.group === group).map((p, i) => <PickRow key={i} p={p} d={d} right={controls?.(p)} />)}
+    </Card>
+  );
+}
+
+/** Site extras the customer pays for, and what is not included. */
+export const hasExtras = (d: QuoteData) => d.picks.some((p) => p.addon) || d.extras.length > 0;
+
+export function ExtrasSection({ d, controls }: Sec) {
+  const { t } = useTranslation();
+  const addons = d.picks.filter((p) => p.addon);
+  return (
+    <>
+      {addons.length > 0 && (
+        <>
+          <SectionTitle icon="add-circle-outline">{t('quote.siteExtras')}</SectionTitle>
+          <Card>{addons.map((p, i) => <PickRow key={i} p={p} d={d} right={controls?.(p)} />)}</Card>
+        </>
+      )}
+      {d.extras.length > 0 && (
+        <>
+          <SectionTitle icon="remove-circle-outline">{t('quote.notIncluded')}</SectionTitle>
+          <Card>
+            {d.extras.map((e, i) => <Line key={i} label={e.name} sub={e.note} value={e.rate_paise ? `${formatINR(e.rate_paise)} ${e.unit}`.trim() : ''} />)}
+          </Card>
+        </>
+      )}
+    </>
+  );
+}
+
+export function TimelineSection({ d }: Sec) {
+  const { t } = useTranslation();
+  const dates = phaseDates(d.start_date, d.phases);
+  const weeks = d.phases.reduce((s, p) => s + p.weeks, 0);
+  if (!d.phases.length) return <Muted>{t('quote.noTimeline')}</Muted>;
+  return (
+    <>
+      <SectionTitle icon="calendar-outline">{t('quote.timeline')}</SectionTitle>
+      <Card>
+        <Muted>{t('quote.tentative', { months: Math.round((weeks / 4.33) * 10) / 10 })}</Muted>
+        {d.phases.map((p, i) => (
+          <View key={i} style={{ flexDirection: 'row', gap: space.s, alignItems: 'flex-start', paddingVertical: 6 }}>
+            <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: colors.brandDeep }}>{i + 1}</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontWeight: '600' }}>{p.name}</Text>
+              <Text style={{ color: colors.muted, fontSize: 13 }}>
+                {dates ? `${showDate(dates[i].from)} – ${showDate(dates[i].to)} · ` : ''}
+                {t('quote.weeks', { n: p.weeks })}
+              </Text>
+            </View>
+          </View>
+        ))}
+      </Card>
       {!!d.notes && (
         <Card>
           <Muted>{d.notes}</Muted>
         </Card>
       )}
+    </>
+  );
+}
+
+/** The whole quote on one scrolling page (owner review, older versions). Customers get QuotePager. */
+export function QuoteView({ quote, data: draft, controls, onPickTier }: { quote: Quote; data?: QuoteData; controls?: (p: Pick) => React.ReactNode; onPickTier?: (level: number) => void }) {
+  const { t } = useTranslation();
+  const d = draft ?? quote.data;
+  const sec = { quote, d, controls, onPickTier };
+  return (
+    <View style={{ gap: space.m }}>
+      <OverviewSection {...sec} />
+      <MoneySection {...sec} />
+      <SectionTitle icon="list">{t('quote.includedIn', { tier: d.tier_name })}</SectionTitle>
+      <Muted>{t('quote.includedNote')}</Muted>
+      {quoteGroups(d).map((g) => <GroupSection key={g} {...sec} group={g} />)}
+      <ExtrasSection {...sec} />
+      {d.phases.length > 0 && <TimelineSection {...sec} />}
     </View>
   );
 }

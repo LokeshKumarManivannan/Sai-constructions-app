@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { useMyProject } from '@/features/customer/useMyProject';
+import { JourneyCard } from '@/features/customer/JourneyCard';
 import { StageTracker } from '@/features/customer/StageTracker';
 import { ChangeOrderList } from '@/features/changeOrders/ChangeOrderList';
 import { PaymentList } from '@/features/payments/PaymentList';
@@ -37,16 +38,9 @@ export default function CustomerMoney() {
 
   return (
     <Screen>
-      {!signed && (
-        <Card>
-          <Muted>{t('customer.contractValue')}</Muted>
-          <Text style={{ fontSize: font.big, fontWeight: '800' }}>{formatINR(project.contract_value_paise)}</Text>
-          <Muted>{t('customer.planAfterAgreement')}</Muted>
-          <BigButton label={t('stage.seeQuote')} icon="document-text" variant="secondary" onPress={() => router.push('/customer/quote')} />
-        </Card>
-      )}
+      {!signed && <JourneyCard projectId={project.id} />}
       {summary.data && <SummaryCard s={summary.data} project={project} />}
-      <StageTracker project={project} />
+      {signed && <StageTracker project={project} />}
       {signed && (
         <BigButton
           label={t('payments.logCustomer')}

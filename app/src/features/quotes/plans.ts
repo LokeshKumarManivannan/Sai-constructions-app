@@ -101,12 +101,14 @@ const addMonths = (iso: string, months: number) => {
 /** Plan amounts: stages by percent, or monthly (advance + equal months). Always adds up to the total. */
 export function planRows(d: QuoteData, total: number): PayRow[] {
   const p = d.payment;
-  if (p.kind === 'monthly' && p.count) {
+  if ((p.kind === 'monthly' || p.kind === 'biweekly') && p.count) {
+    const due = (k: number) => (!d.start_date ? null : p.kind === 'monthly' ? addMonths(d.start_date, k) : addDays(d.start_date, 14 * k));
+    const word = p.kind === 'monthly' ? 'Month' : 'Instalment';
     const adv = Math.round((total * (p.advance_percent ?? 0)) / 100 / ROUND) * ROUND;
     const each = Math.floor((total - adv) / p.count / ROUND) * ROUND;
     const rows: PayRow[] = [{ label: 'Advance', when: 'At signing the agreement', percent: p.advance_percent, amount_paise: adv, due_date: d.start_date }];
     for (let k = 1; k <= p.count; k++)
-      rows.push({ label: `Month ${k}`, when: '', percent: null, amount_paise: k === p.count ? total - adv - each * (p.count - 1) : each, due_date: d.start_date ? addMonths(d.start_date, k) : null });
+      rows.push({ label: `${word} ${k}`, when: '', percent: null, amount_paise: k === p.count ? total - adv - each * (p.count - 1) : each, due_date: due(k) });
     return rows;
   }
   if (p.kind === 'stages' && p.rows.length) {

@@ -16,7 +16,7 @@ import { PickRow, QuoteView } from './QuoteView';
 import { TierEditor } from './TierEditor';
 
 const FLOOR_NAMES = ['Ground floor', 'First floor', 'Second floor', 'Third floor'];
-const STEPS = ['plan', 'floors', 'extras', 'tiers', 'timeline', 'payment', 'review'] as const;
+const STEPS = ['plan', 'floors', 'payment', 'timeline', 'tiers', 'extras', 'review'] as const;
 type Step = (typeof STEPS)[number];
 
 function Remove({ onPress, label }: { onPress: () => void; label?: string }) {
@@ -57,7 +57,7 @@ function AddonControls({ p, d, onChange }: { p: Pick; d: QuoteData; onChange: (p
   );
 }
 
-/** Owner: plan → floors and rates → site extras → the three tiers → timeline → payment → review and send.
+/** Owner: plan → floors and rates → payment plan → timeline → the three tiers → site extras → review and send.
  *  The customer chooses the tier and the options; the owner sets the prices and what each tier includes. */
 export function QuoteBuilder({ quote, catalog, onChanged }: { quote: Quote; catalog: Catalog; onChanged: () => void }) {
   const { t } = useTranslation();
@@ -279,16 +279,24 @@ export function QuoteBuilder({ quote, catalog, onChanged }: { quote: Quote; cata
       {key === 'payment' && (
         <Card>
           <ChipPicker
-            options={['stages', 'monthly']}
-            value={d.payment.kind === 'monthly' ? 'monthly' : 'stages'}
+            options={['stages', 'biweekly', 'monthly']}
+            value={d.payment.kind === 'monthly' || d.payment.kind === 'biweekly' ? d.payment.kind : 'stages'}
             labelOf={(c) => t(`quote.plan2_${c}`)}
-            onChange={(c) => set({ payment: c === 'monthly' ? { ...d.payment, kind: 'monthly', advance_percent: d.payment.advance_percent ?? 10, count: d.payment.count ?? 12 } : { ...d.payment, kind: 'stages' } })}
+            onChange={(c) =>
+              set({
+                payment:
+                  c === 'stages'
+                    ? { ...d.payment, kind: 'stages' }
+                    : { ...d.payment, kind: c as 'monthly' | 'biweekly', advance_percent: d.payment.advance_percent ?? 10, count: d.payment.kind === c ? d.payment.count : c === 'monthly' ? 12 : 24 },
+              })
+            }
           />
-          {d.payment.kind === 'monthly' ? (
+          {d.payment.kind === 'monthly' || d.payment.kind === 'biweekly' ? (
             <>
+              <Muted>{t(d.payment.kind === 'monthly' ? 'quote.monthlyNote' : 'quote.biweeklyNote')}</Muted>
               <View style={{ flexDirection: 'row', gap: space.s }}>
                 <View style={{ flex: 1 }}><NumField label={t('quote.advancePct')} value={d.payment.advance_percent ?? 10} onChange={(n) => set({ payment: { ...d.payment, advance_percent: n } })} /></View>
-                <View style={{ flex: 1 }}><NumField label={t('quote.months')} value={d.payment.count ?? 12} onChange={(n) => set({ payment: { ...d.payment, count: Math.max(1, Math.round(n)) } })} /></View>
+                <View style={{ flex: 1 }}><NumField label={t(d.payment.kind === 'monthly' ? 'quote.months' : 'quote.instalments')} value={d.payment.count ?? 12} onChange={(n) => set({ payment: { ...d.payment, count: Math.max(1, Math.round(n)) } })} /></View>
               </View>
               {!d.start_date && <Muted>{t('quote.needStart')}</Muted>}
             </>

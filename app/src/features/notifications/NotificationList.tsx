@@ -36,6 +36,7 @@ const LOOK: Record<Notification['kind'], { icon: Icon; color: string; tab: Tab }
   quote_sent: { icon: 'document-text', color: colors.warn, tab: 'quote' },
   agreement_ready: { icon: 'create', color: colors.warn, tab: 'quote' },
   quote_decided: { icon: 'document-text', color: colors.brand, tab: 'quote' },
+  agreement_signed: { icon: 'checkmark-done-circle', color: colors.good, tab: 'quote' },
 };
 
 function target(viewer: Viewer, n: Notification): Href {
