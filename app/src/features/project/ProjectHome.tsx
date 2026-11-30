@@ -45,8 +45,8 @@ export function ProjectHome({ project: p, onOpen }: { project: Project; onOpen: 
         ) : (
           <>
             <TileBackground />
-            <View style={{ position: 'absolute', right: -6, top: 10, opacity: 0.35 }}>
-              <Logo size={160} />
+            <View style={{ position: 'absolute', right: -6, top: 10, opacity: 0.22 }}>
+              <Logo size={160} onDark />
             </View>
           </>
         )}

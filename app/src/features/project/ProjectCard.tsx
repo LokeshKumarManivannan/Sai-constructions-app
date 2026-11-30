@@ -25,8 +25,8 @@ export function ProjectCard({ p, href }: { p: Project; href?: Href }) {
       ) : (
         <>
           <TileBackground />
-          <View style={{ position: 'absolute', right: -10, top: 6, opacity: 0.35 }}>
-            <Logo size={150} />
+          <View style={{ position: 'absolute', right: -10, top: 6, opacity: 0.22 }}>
+            <Logo size={150} onDark />
           </View>
         </>
       )}
@@ -44,7 +44,7 @@ export function ProjectCard({ p, href }: { p: Project; href?: Href }) {
           borderRadius: 18,
           padding: space.m,
           gap: 6,
-          backgroundColor: 'rgba(58,38,26,0.55)',
+          backgroundColor: 'rgba(90,35,12,0.5)',
           borderWidth: 1,
           borderColor: 'rgba(255,255,255,0.16)',
         }}

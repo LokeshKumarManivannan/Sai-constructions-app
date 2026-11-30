@@ -58,15 +58,15 @@ export function HeroCard({ children }: { children: ReactNode }) {
 }
 
 /** Faint brick coursing behind hero panels. */
-/** The copper tile: brick courses plus a soft sheen fading down from the top, so it reads as glossy. */
+/** The terracotta tile: brick courses plus a soft sheen fading down from the top, so it reads as glossy. */
 const SHEEN = Array.from({ length: 16 }, (_, i) => i);
 export function TileBackground() {
   return (
     <>
-      <BrickPattern line="rgba(255,255,255,0.32)" />
+      <BrickPattern line="rgba(255,255,255,0.16)" />
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
         {SHEEN.map((i) => (
-          <View key={i} style={{ height: `${100 / SHEEN.length}%`, backgroundColor: `rgba(255,255,255,${(0.3 * (1 - i / (SHEEN.length - 1)) ** 1.6).toFixed(3)})` }} />
+          <View key={i} style={{ height: `${100 / SHEEN.length}%`, backgroundColor: `rgba(255,255,255,${(0.2 * (1 - i / (SHEEN.length - 1)) ** 1.6).toFixed(3)})` }} />
         ))}
       </View>
     </>

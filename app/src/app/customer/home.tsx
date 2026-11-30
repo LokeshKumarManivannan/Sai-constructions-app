@@ -27,7 +27,7 @@ export default function CustomerHome() {
           <Logo size={104} />
         </View>
         <Text style={{ fontFamily: family.heavy, fontSize: 30, color: colors.tileText, textAlign: 'center' }}>Sai Constructions</Text>
-        <Text style={{ color: colors.tileText, opacity: 0.75, fontSize: font.body, textAlign: 'center' }}>{t('chome.welcome', { name: user?.full_name?.split(' ')[0] ?? '' })}</Text>
+        <Text style={{ color: '#FBE6DB', fontSize: font.body, textAlign: 'center' }}>{t('chome.welcome', { name: user?.full_name?.split(' ')[0] ?? '' })}</Text>
       </View>
 
       <Text style={{ fontSize: font.title + 2, fontWeight: '700', marginTop: space.s }}>{projects.length > 1 ? t('chome.yourHouses') : t('chome.yourHouse')}</Text>
