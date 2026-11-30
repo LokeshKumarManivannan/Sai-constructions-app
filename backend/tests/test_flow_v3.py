@@ -42,6 +42,9 @@ def test_journey_and_sign(client, owner):
     assert client.get(f"/projects/{p['id']}", headers=owner).json()["status"] == "contract_signed"
     assert "Kumar R (customer)" in client.get(f"/verify/{a['verify_code']}").text
     assert any(n["kind"] == "agreement_signed" for n in client.get("/notifications", headers=owner).json())
+    for who in (owner, cust):
+        docs = client.get(f"/projects/{p['id']}/documents", headers=who).json()
+        assert any(d_["doc_type"] == "signed_agreement" for d_ in docs), docs
     assert client.post(f"/agreements/{a['id']}/sign", json={"name": "Kumar R", "agree": True}, headers=cust).status_code == 409
 
 

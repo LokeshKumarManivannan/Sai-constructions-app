@@ -6,18 +6,19 @@ import { Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 
-import { HeaderTitle, headerOptions } from '@/ui/header';
+import { headerOptions } from '@/ui/header';
+import { HomeLeft } from '@/ui/HomeLeft';
 import { colors } from '@/ui/theme';
 
 export default function OwnerLayout() {
   const { t } = useTranslation();
   return (
     <RoleGate role="owner">
-      <Stack screenOptions={headerOptions}>
+      <Stack screenOptions={{ ...headerOptions, headerLeft: () => <HomeLeft home="/owner" /> }}>
         <Stack.Screen
           name="index"
           options={{
-            headerTitle: () => <HeaderTitle title={t('company')} />,
+            title: '',
             headerLeft: () => (
               <Pressable accessibilityLabel={t('menu.title')} onPress={() => router.push('/owner/menu')} hitSlop={10} style={{ marginLeft: 14, marginRight: 4 }}>
                 <Ionicons name="menu" size={26} color={colors.ink} />

@@ -9,8 +9,9 @@ import { ProjectCard } from '@/features/project/ProjectCard';
 import { useApi } from '@/lib/useApi';
 import type { Project, ProjectStatus } from '@/lib/types';
 import { Text } from '@/ui/Text';
-import { colors, font, radius } from '@/ui/theme';
-import { BigButton, ChipPicker, Empty, ErrorText, Field, Loading, Screen } from '@/ui/components';
+import { colors, family, font, lift, radius } from '@/ui/theme';
+import { Logo } from '@/ui/Logo';
+import { BigButton, BrickPattern, ChipPicker, Empty, ErrorText, Field, Loading, Screen } from '@/ui/components';
 
 // Owner home: money at a glance, then every project.
 export default function OwnerHome() {
@@ -29,6 +30,13 @@ export default function OwnerHome() {
 
   return (
     <Screen>
+      <View style={[{ borderRadius: radius.card, backgroundColor: colors.ink, overflow: 'hidden', alignItems: 'center', gap: 10, paddingVertical: 28, paddingHorizontal: 16 }, lift]}>
+        <BrickPattern />
+        <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' }}>
+          <Logo size={78} />
+        </View>
+        <Text style={{ fontFamily: family.heavy, fontSize: 26, color: colors.brandText }}>Sai Constructions</Text>
+      </View>
       <BooksCard />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
         <Text style={{ fontSize: font.title + 2, fontWeight: '700' }}>{showArchived ? t('remove.archivedList') : t('owner.projects')}</Text>

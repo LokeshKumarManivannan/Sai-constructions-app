@@ -36,7 +36,8 @@ class TradeStateIn(BaseModel):
 def _board(db: Session, project_id: uuid.UUID) -> list[TradeStatusOut]:
     rows = {r.trade: r for r in db.scalars(select(TradeStatus).where(TradeStatus.project_id == project_id))}
     return [
-        TradeStatusOut(trade=t, state=rows[t].state if t in rows else TradeState.not_started, step=rows[t].step if t in rows else None,
+        TradeStatusOut(trade=t, state=rows[t].state if t in rows else TradeState.not_started,
+                       step=(rows[t].step or STEPS[t][0]) if t in rows and rows[t].state == TradeState.ongoing else None,
                        steps=STEPS[t], changed_at=rows[t].changed_at if t in rows else None)
         for t in ORDER
     ]
@@ -56,8 +57,10 @@ def set_state(project_id: uuid.UUID, trade: Trade, body: TradeStateIn, db: Sessi
     state = body.state or (TradeState.ongoing if body.step else None)
     if state is None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "give a state or a step")
-    step = body.step if state == TradeState.ongoing else None
+    step = None
     row = db.scalar(select(TradeStatus).where(TradeStatus.project_id == project_id, TradeStatus.trade == trade))
+    if state == TradeState.ongoing:  # always say which step: the one picked, else keep the current one, else the first
+        step = body.step or (row.step if row and row.step else STEPS[trade][0])
     before = audit.snapshot(row) if row else None
     if row is None:
         row = TradeStatus(project_id=project_id, trade=trade, changed_by=owner.id)

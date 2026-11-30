@@ -16,7 +16,9 @@
     "copy": "Copy",
     "copied": "Copied",
     "comingSoon": "Coming soon",
-    "badDate": "Type the date as DD/MM/YYYY, e.g. 05/12/2026"
+    "badDate": "Type the date as DD/MM/YYYY, e.g. 05/12/2026",
+    "home": "Home",
+    "back": "Back"
   },
   "login": {
     "title": "Log in",
@@ -1102,5 +1104,12 @@
     "prepareAgreement": "Prepare agreement",
     "startWork": "Start work",
     "updateWork": "Update work"
+  },
+  "chome": {
+    "welcome": "Welcome, {{name}}",
+    "yourHouse": "Your house",
+    "yourHouses": "Your houses",
+    "none": "No house yet. Sai Constructions will add it.",
+    "ownerHello": "Hello, {{name}}"
   }
 }

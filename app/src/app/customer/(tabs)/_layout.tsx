@@ -6,11 +6,14 @@ import { useTranslation } from 'react-i18next';
 
 import { FloatingTabBar } from '@/ui/FloatingTabBar';
 import { HeaderTitle, headerOptions } from '@/ui/header';
+import { HomeLeft } from '@/ui/HomeLeft';
+import { useMyProject } from '@/features/customer/useMyProject';
 import { colors } from '@/ui/theme';
 
 // Four big tabs, icon + word (UX rule 2).
 export default function CustomerTabs() {
   const { t } = useTranslation();
+  const { project } = useMyProject();
   const icon =
     (name: ComponentProps<typeof Ionicons>['name']) =>
     ({ color }: { color: ColorValue }) => <Ionicons name={name} size={24} color={color as string} />;
@@ -20,7 +23,8 @@ export default function CustomerTabs() {
       tabBar={(props) => <FloatingTabBar {...props} />}
       screenOptions={{
         ...headerOptions,
-        headerTitle: () => <HeaderTitle title={t('company')} />,
+        headerTitle: () => <HeaderTitle title={project?.name ?? t('company')} logo={false} />,
+        headerLeft: () => <HomeLeft home="/customer/home" back={false} />,
         sceneStyle: { backgroundColor: colors.bg },
       }}
     >
