@@ -56,3 +56,28 @@ def test_biweekly_plan(client, owner):
     assert len(rows) == 7 and rows[1]["label"] == "Instalment 1" and rows[1]["due_date"] == "2027-01-15"
     assert rows[6]["due_date"] == "2027-03-26"
     assert sum(r["amount_paise"] for r in rows) == q["total_paise"]
+
+
+def test_delete_project_with_quote_and_agreement(client, owner):
+    p, cust = setup_project(client, owner, milestones=())
+    q = _draft(client, owner, p)
+    client.post(f"/quotes/{q['id']}/send", headers=owner)
+    d = client.get(f"/projects/{p['id']}/agreement-defaults", headers=owner).json()
+    client.post(f"/projects/{p['id']}/agreements", json=d, headers=owner)
+    assert client.delete(f"/projects/{p['id']}", headers=owner).status_code == 204
+    assert client.get(f"/projects/{p['id']}", headers=owner).status_code == 404
+
+
+def test_signed_agreement_keeps_project(client, owner):
+    p, cust = setup_project(client, owner, milestones=())
+    q = _draft(client, owner, p)
+    data = q["data"] | {"final": True}
+    client.put(f"/quotes/{q['id']}", json=data, headers=owner)
+    client.post(f"/quotes/{q['id']}/send", headers=owner)
+    client.post(f"/quotes/{q['id']}/accept", headers=cust)
+    d = client.get(f"/projects/{p['id']}/agreement-defaults", headers=owner).json()
+    a = client.post(f"/projects/{p['id']}/agreements", json=d, headers=owner).json()
+    client.post(f"/agreements/{a['id']}/send", headers=owner)
+    assert client.post(f"/agreements/{a['id']}/sign", json={"name": "Kumar", "agree": True}, headers=cust).status_code == 200
+    assert client.delete(f"/projects/{p['id']}", headers=owner).status_code == 409
+    assert client.get(f"/projects/{p['id']}", headers=owner).json()["has_money"] is True

@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.deps import current_user, require_owner
 from app.db import get_db
-from app.models import ChangeOrder, CustomerPayment, Expense, PaymentStatus, ProgressUpdate, Customer, Milestone, MilestoneStatus, Project, Role, User
+from app.models import Agreement, AgreementStatus, ChangeOrder, CustomerPayment, Expense, PaymentStatus, ProgressUpdate, Customer, Milestone, MilestoneStatus, Project, Role, User
 from app.routers.customers import phone_or_none
 from app.schemas import ProjectIn, ProjectOut, ProjectSiteOut, ProjectUpdate, ProjectWithCustomerIn
 from app.services import audit
@@ -93,6 +93,7 @@ def _out_many(db: Session, user: User, projects: list[Project]) -> list[ProjectO
     if user.role == Role.owner:
         with_money = set(db.scalars(select(CustomerPayment.project_id).where(CustomerPayment.project_id.in_(ids)).distinct()))
         with_money |= set(db.scalars(select(Expense.project_id).where(Expense.project_id.in_(ids)).distinct()))
+        with_money |= set(db.scalars(select(Agreement.project_id).where(Agreement.project_id.in_(ids), Agreement.status == AgreementStatus.signed)))
     out = []
     for p in projects:
         total, done = counts.get(p.id, (0, 0))

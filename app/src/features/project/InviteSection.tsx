@@ -61,7 +61,7 @@ export function InviteSection({ projectId }: { projectId: string }) {
       {(invites.data ?? []).map((i) => (
         <StatusChip
           key={i.id}
-          label={`${i.phone} · ${i.status}`}
+          label={`${i.phone} · ${t(`invite.st_${i.status}`, { defaultValue: i.status })}`}
           tone={i.status === 'accepted' ? 'good' : i.status === 'sent' ? 'warn' : 'neutral'}
         />
       ))}

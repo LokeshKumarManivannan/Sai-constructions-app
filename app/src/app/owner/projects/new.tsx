@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 
 import { api } from '@/lib/api';
 import { inviteAndText } from '@/features/project/sendInvite';
-import { rupeesToPaise } from '@/lib/money';
 import { useApi } from '@/lib/useApi';
 import type { Customer, Project } from '@/lib/types';
 import { BigButton, Card, ChipPicker, ErrorText, Field, Muted, Screen, Title } from '@/ui/components';
@@ -21,7 +20,7 @@ export default function NewProject() {
   const customers = useApi<Customer[]>(who === 'existing' ? `/customers${q ? `?q=${encodeURIComponent(q)}` : ''}` : null);
   const [existingId, setExistingId] = useState<string | null>(customerId ?? null);
   const [cust, setCust] = useState({ name: '', phone: '', alt_phone: '', address: '' });
-  const [proj, setProj] = useState({ name: '', site_address: '', google_maps_url: '', plot_size: '', floors: '', contract_value: '' });
+  const [proj, setProj] = useState({ name: '', site_address: '', google_maps_url: '', plot_size: '', floors: '' });
   const [start, setStart] = useState<string | null | ''>('');
   const [end, setEnd] = useState<string | null | ''>('');
   const [busy, setBusy] = useState(false);
@@ -32,8 +31,6 @@ export default function NewProject() {
   const placeholderName = who === 'new' && cust.name ? `${cust.name} house` : '';
 
   async function save() {
-    const paise = proj.contract_value ? rupeesToPaise(proj.contract_value) : 0;
-    if (paise === null) return setError(t('owner.invalidAmount'));
     if (start === null || end === null) return setError(t('common.badDate'));
     setBusy(true);
     setError(null);
@@ -50,7 +47,7 @@ export default function NewProject() {
             google_maps_url: proj.google_maps_url || null,
             plot_size: proj.plot_size || null,
             floors: proj.floors || null,
-            contract_value_paise: paise,
+            contract_value_paise: 0, // set when the customer accepts the final quote
             start_date: start || null,
             target_end_date: end || null,
           },
@@ -110,12 +107,11 @@ export default function NewProject() {
         <Field label={t('owner.mapsUrl')} value={proj.google_maps_url} onChangeText={setP('google_maps_url')} autoCapitalize="none" />
         <Field label={t('owner.plotSize')} value={proj.plot_size} onChangeText={setP('plot_size')} />
         <Field label={t('owner.floors')} value={proj.floors} onChangeText={setP('floors')} />
-        <Field label={t('owner.contractValue')} value={proj.contract_value} onChangeText={setP('contract_value')} keyboardType="decimal-pad" />
         <DateField label={t('owner.startDate')} onChange={setStart} />
         <DateField label={t('owner.targetEndDate')} onChange={setEnd} />
         <ErrorText>{error}</ErrorText>
         <BigButton
-          label={t('owner.createProject')}
+          label={who === 'new' ? t('owner.createAndInvite') : t('owner.createProject')}
           icon="checkmark"
           onPress={save}
           busy={busy}
