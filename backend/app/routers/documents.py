@@ -19,6 +19,7 @@ from app.schemas.documents import (
     VisibilityIn,
 )
 from app.services import audit
+from app.services.signed_copy import ensure_signed_copies
 from app.services.access import get_project_for
 from app.services.files import signed_url
 
@@ -51,6 +52,8 @@ def _doc_out(db: Session, d: Document, versions: int = 1) -> DocumentOut:
 def list_documents(project_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(owner_or_customer)):
     """Latest version of each document (same type + title)."""
     get_project_for(db, user, project_id)
+    if ensure_signed_copies(db, project_id):  # agreements signed before signed copies were filed
+        db.commit()
     stmt = select(Document).where(Document.project_id == project_id)
     if user.role == Role.customer:
         stmt = stmt.where(Document.visibility == Visibility.customer)

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { formatINR } from '@/lib/money';
 import type { Project } from '@/lib/types';
-import { BrickPattern, StatusChip, TickBar } from '@/ui/components';
+import { TileBackground, StatusChip, TickBar } from '@/ui/components';
 import { Logo } from '@/ui/Logo';
 import { projectTone } from '@/ui/status';
 import { Text } from '@/ui/Text';
@@ -18,14 +18,14 @@ export function ProjectCard({ p, href }: { p: Project; href?: Href }) {
     <Pressable
       accessibilityRole="button"
       onPress={() => router.push(href ?? `/owner/projects/${p.id}`)}
-      style={({ pressed }) => [{ borderRadius: radius.card, overflow: 'hidden', backgroundColor: colors.ink, height: 230 }, lift, pressed && { opacity: 0.92 }]}
+      style={({ pressed }) => [{ borderRadius: radius.card, overflow: 'hidden', backgroundColor: colors.tile, height: 230 }, lift, pressed && { opacity: 0.92 }]}
     >
       {p.cover_url ? (
         <Image source={{ uri: p.cover_url }} style={{ position: 'absolute', width: '100%', height: '100%' }} resizeMode="cover" />
       ) : (
         <>
-          <BrickPattern />
-          <View style={{ position: 'absolute', right: -10, top: 6, opacity: 0.18 }}>
+          <TileBackground />
+          <View style={{ position: 'absolute', right: -10, top: 6, opacity: 0.22 }}>
             <Logo size={150} onDark />
           </View>
         </>
@@ -44,7 +44,7 @@ export function ProjectCard({ p, href }: { p: Project; href?: Href }) {
           borderRadius: 18,
           padding: space.m,
           gap: 6,
-          backgroundColor: 'rgba(20,18,15,0.62)',
+          backgroundColor: 'rgba(90,35,12,0.5)',
           borderWidth: 1,
           borderColor: 'rgba(255,255,255,0.16)',
         }}

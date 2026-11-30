@@ -7,12 +7,11 @@ import { StatusSteps, type StepItem } from '@/ui/StatusSteps';
 
 /** The whole job as one status card, from the first quote to handover. Same steps for the customer and the
  *  owner; the words and the button differ (the owner's button opens the place where he does the next thing). */
-const STEPS = ['awaiting_quote', 'quote_ready', 'final_ready', 'agreement_preparing', 'sign_agreement', 'signed', 'work', 'handed_over'] as const;
-type Step = (typeof STEPS)[number] | 'changes_sent';
+const STEPS = ['awaiting_quote', 'quote_ready', 'agreement_preparing', 'sign_agreement', 'signed', 'work', 'handed_over'] as const;
+type Step = (typeof STEPS)[number] | 'changes_sent' | 'final_ready'; // the last two: quotes from before customers finalised themselves
 const ICONS: Record<(typeof STEPS)[number], StepItem['icon']> = {
   awaiting_quote: 'person-add-outline',
   quote_ready: 'document-text-outline',
-  final_ready: 'checkmark-done-outline',
   agreement_preparing: 'create-outline',
   sign_agreement: 'pencil-outline',
   signed: 'ribbon-outline',
@@ -36,7 +35,7 @@ export function JourneyCard({ projectId, viewer = 'customer', onOwnerAction, onC
   if (!step) return null;
 
   const o = viewer === 'owner' ? 'o_' : '';
-  const at = step === 'changes_sent' ? 1 : STEPS.indexOf(step);
+  const at = step === 'changes_sent' || step === 'final_ready' ? 1 : STEPS.indexOf(step);
   const doneAll = step === 'handed_over';
   const nowWork = (trades.data ?? [])
     .filter((r) => r.state === 'ongoing')
@@ -46,7 +45,7 @@ export function JourneyCard({ projectId, viewer = 'customer', onOwnerAction, onC
   const items: StepItem[] = STEPS.map((s, i) => ({
     key: s,
     icon: ICONS[s],
-    label: i === at && step === 'changes_sent' ? t(`journey.${o}changes_sent`) : t(`journey.${o}${s}`),
+    label: i === at && (step === 'changes_sent' || step === 'final_ready') ? t(`journey.${o}${step}`) : t(`journey.${o}${s}`),
     date: j.data?.dates[s] ?? null,
     note: i === at ? (working ? (nowWork ? t('journey.workNow', { what: nowWork }) : t(viewer === 'owner' ? 'journey.o_workNow' : 'journey.workNowDefault')) : t(`journey.${o}${step}Now`)) : undefined,
   }));

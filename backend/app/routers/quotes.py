@@ -287,6 +287,13 @@ def accept_quote(quote_id: uuid.UUID, db: Session = Depends(get_db), user: User 
     d = QuoteData.model_validate(q.data)
     if not d.final:
         raise HTTPException(status.HTTP_409_CONFLICT, "the customer first chooses a tier; then the final quote is sent")
+    _accept(db, q, d, user)
+    db.commit()
+    return quote_out(q)
+
+
+def _accept(db: Session, q: Quote, d: QuoteData, user: User) -> None:
+    """The quote becomes the contract price: contract value, payment stages and start date go on the project."""
     p = db.get(Project, q.project_id)
     before = {"contract_value_paise": p.contract_value_paise}
     q.status, q.decided_at, q.decided_by = QuoteStatus.accepted, datetime.now(UTC), user.id
@@ -299,6 +306,40 @@ def accept_quote(quote_id: uuid.UUID, db: Session = Depends(get_db), user: User 
         p.start_date = d.start_date
     audit.record(db, user, "update", "quote", q.id, after={"status": "accepted", "version": q.version})
     audit.record(db, user, "update", "project", p.id, before=before, after={"contract_value_paise": p.contract_value_paise})
+
+
+@router.post("/quotes/{quote_id}/finalise", response_model=QuoteOut)
+def finalise(quote_id: uuid.UUID, body: ChangesIn, db: Session = Depends(get_db), user: User = Depends(require_role(Role.customer))):
+    """The customer settles the quote in one step: their tier and options (if any changed) go into a new final
+    version, which is accepted at once. The owner is notified and prepares the agreement; no second round trip."""
+    q = _quote(db, user, quote_id)
+    _status(q, QuoteStatus.sent)
+    d = QuoteData.model_validate(q.data)
+    tier = body.tier_level or d.tier_level
+    changed = tier != d.tier_level or bool(body.choices)
+    if changed:
+        try:
+            base = d if (d.final and tier == d.tier_level) else apply_tier(d, tier)
+            nd = apply_choices(base, body.choices)
+        except ValueError as e:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e)) from None
+    else:
+        nd = d.model_copy(deep=True)
+    nd.final = True
+    now = datetime.now(UTC)
+    if changed or not d.final:
+        q.status = QuoteStatus.superseded
+        new = Quote(project_id=q.project_id, version=q.version + 1, created_by=user.id, status=QuoteStatus.sent, sent_at=now)
+        _store(new, nd)
+        db.add(new)
+        db.flush()
+        new.customer_tier, new.customer_choices = body.tier_level, [c.model_dump() for c in body.choices] or None
+        q = new
+    q.customer_note = body.note.strip() or None
+    q.status, q.decided_at, q.decided_by = QuoteStatus.accepted, now, user.id
+    _accept(db, q, QuoteData.model_validate(q.data), user)
+    audit.record(db, user, "update", "quote", q.id, after={"status": "accepted", "version": q.version, "finalised_by_customer": True,
+                                                         "tier": tier, "choices": q.customer_choices, "note": q.customer_note})
     db.commit()
     return quote_out(q)
 
